@@ -633,6 +633,8 @@ const FOODS = FOOD_RAW.trim().split('\n').map(l => { const [id, name, p, k, unit
 /* Fun weight comparisons for monthly totals. */
 const FUN_WEIGHTS = [[150000, 'blue whale', 'blue whales'], [12000, 'city bus', 'city buses'], [6000, 'elephant', 'elephants'], [1500, 'car', 'cars'], [400, 'auto-rickshaw', 'auto-rickshaws'], [200, 'tiger', 'tigers'], [70, 'person', 'people']];
 
+const APP_VERSION = '1.4 · 6 Dec 2026';
+
 /* ---------- 2. Helpers ---------- */
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -3068,6 +3070,7 @@ function dataSyncHtml() {
       <div class="row"><button class="btn" data-act="export-json">Export backup (JSON)</button><button class="btn" data-act="import-json">Import backup</button><button class="btn" data-act="export-csv">Export sets to CSV</button></div></section>
     <section class="card stack"><h3>App</h3>
       <p class="small muted">Install: on Android or desktop Chrome use the button or the browser menu → <b>Install app</b>. On iPhone, open in Safari → <b>Share</b> → <b>Add to Home Screen</b>. It works offline once installed.</p>
+      <p class="small">Version <b>${APP_VERSION}</b> <button class="btn xs ghost" data-act="check-update">Check for updates</button></p>
       <div class="row"><button class="btn" data-act="install" ${installEvent ? '' : 'disabled'}>${installEvent ? 'Install Uplift' : 'Install from your browser menu'}</button><button class="btn ghost" data-act="theme">Theme: ${esc(dev.theme)}</button></div>
       ${isAdmin() ? '<hr class="hr"><div class="row"><button class="btn danger" data-act="erase-all">Erase all club data…</button><span class="small muted">Organiser only</span></div>' : ''}
     </section>`;
@@ -3351,6 +3354,14 @@ const A = {
   'cy-start': () => { const l = pv().log[todayISO()] ||= {}; l.flow = Math.max(l.flow || 0, 3); savePriv(); render(); toast('Period logged — update the flow on the Log tab each day'); },
   'export-private': () => { download(`uplift_private_${todayISO()}.json`, JSON.stringify({ app: 'Uplift', private: true, exported: nowISO(), uid: dev.meId, data: pv() }, null, 1), 'application/json'); toast('Private data exported — keep the file somewhere safe'); },
   'delete-private': async () => { if (await confirmDialog({ title: 'Delete your private data?', body: 'Your sex setting and all cycle logs on this phone are removed. This cannot be undone.', ok: 'Delete', danger: true })) { delete priv[dev.meId]; savePriv(); render(); toast('Private data deleted'); } },
+  'check-update': async () => {
+    toast('Checking for updates…');
+    try {
+      if ('serviceWorker' in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.update().catch(() => {}))); }
+      if (window.caches) { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); }
+    } catch (e) { /* offline or not allowed — reload anyway */ }
+    setTimeout(() => location.reload(), 400);
+  },
   'feed-all': () => { ui.feedAll = !ui.feedAll; render(); },
   'coach-all': () => { ui.coachAll = !ui.coachAll; render(); },
   ck: el => { const u = me(), t = { ...defaultTargets(), ...(u.targets || {}) }, k = el.dataset.k, d = dailyOf(u.id, todayISO()) || {}; const hit = num(d[k]) !== null && +d[k] >= t[k]; setDaily(todayISO(), { [k]: hit ? null : t[k] }); render(); },
@@ -3553,7 +3564,7 @@ loadPriv();
 if (TABS.some(([k]) => k === location.hash.slice(1))) ui.tab = location.hash.slice(1);
 applyTheme();
 render();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update().catch(() => {})).catch(() => {});
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (ui.tab === 'me') render(); });
 window.addEventListener('appinstalled', () => { installEvent = null; toast('Uplift installed'); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && dev.autoSync) syncNow(); });
