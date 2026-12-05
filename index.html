@@ -697,7 +697,7 @@ function normalizeDb(d) {
   return d;
 }
 function defaultDev() {
-  return { meId: null, theme: 'auto', syncUrl: '', syncSecret: '', adminSecret: '', isAdmin: false, autoSync: true, remoteAt: '', pushedAt: '', lastSync: '', draft: null, lastBackup: '' };
+  return { meId: null, pin: '', theme: 'auto', syncUrl: '', syncSecret: '', adminSecret: '', isAdmin: false, autoSync: true, remoteAt: '', pushedAt: '', lastSync: '', draft: null, lastBackup: '' };
 }
 function loadState() {
   try { db = normalizeDb(JSON.parse(localStorage.getItem(DB_KEY) || 'null')); } catch (e) { db = emptyDb(); }
@@ -815,7 +815,7 @@ function sessionsOf(uid) {
 const allSessions = () => memo('allsess', () => Object.values(db.sessions).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))));
 const dailyOf = (uid, date) => db.daily[uid + '|' + date] || null;
 function dailiesOf(uid) { return memo('daily:' + uid, () => Object.values(db.daily).filter(d => d.uid === uid).sort((a, b) => a.date.localeCompare(b.date))); }
-const offDay = (uid, date) => { const d = dailyOf(uid, date); return !!d && (d.status === 'sick' || d.status === 'travel'); };
+const offDay = (uid, date) => { const d = dailyOf(uid, date); return !!d && (d.status === 'sick' || d.status === 'travel' || d.status === 'rough'); };
 
 /** Exercise history for a user: [{date, sessionId, metric, entry}] oldest first. */
 function exHistory(uid) {
@@ -1307,6 +1307,7 @@ function coachNotes(u) {
   // Sick / comeback
   if (todayRec?.status === 'sick') add(100, '🤒', 'Rest day — you\'re marked sick', 'It won\'t count against your week or your streak. Sleep, fluids, and a short walk only if you feel up to it.');
   else if (todayRec?.status === 'travel') add(100, '🧳', 'Travel day', 'It\'s taken off your weekly target. If you get a chance: 20 minutes of bodyweight squats, push-ups and a walk keeps the habit alive.');
+  else if (todayRec?.status === 'rough') add(100, '🫠', 'Rough day — taken off your target', 'Rest, or do something gentle: a walk, stretching or an easy incline walk. Friends only see "day off".');
   else {
     const lastSick = dailiesOf(u.id).filter(d => d.status === 'sick' && d.date < today).pop();
     if (lastSick && dayDiff(lastSick.date, today) <= 7 && !ss.some(x => x.date > lastSick.date && countsAsSession(x)))
@@ -1378,6 +1379,14 @@ function coachNotes(u) {
     else if (st.p !== null && !st.onPace && st.expected > 0.15) add(38, '📉', `Behind pace: ${goalTitle(g)}`, `${Math.round(st.p * 100)}% done vs ${Math.round(st.expected * 100)}% of the time used.${st.proj ? ` At this rate you'll get there around ${fmtLong(st.proj)}.` : ''}`);
   });
   if ((u.injured || []).length) add(20, '🩼', 'Injury flag is on', `Exercises for ${u.injured.map(m => MUSCLES[m].toLowerCase()).join(', ')} are hidden from suggestions and swaps. Turn it off on the Plan tab when you're back.`);
+  // Readiness check
+  const rd = readiness(u.id, today);
+  if (rd && !doneToday.some(countsAsSession) && (!todayRec || !todayRec.status || todayRec.status === 'ok')) {
+    if (rd.level === 'low') add(87, '🟠', 'Low readiness today', READY_TEXT.low[2] + ' You can tap "Make today lighter" when you start the session.');
+    else if (rd.level === 'high') add(36, '🟢', 'High readiness today', READY_TEXT.high[2]);
+  } else if (!rd && !doneToday.length) add(22, '⏱️', 'Do the 10-second readiness check', 'Tap your energy, sleep and soreness on the Train tab before you start — on a low day the coach lightens the suggested weights.');
+  // Private cycle tips (computed on this phone only)
+  cycleTips(u).forEach(n => notes.push(n));
   if (!notes.length) add(10, '👋', 'Nothing urgent', 'Log a session or your day and the coach will have more to say.');
   return notes.sort((a, b) => b.pri - a.pri);
 }
@@ -1395,6 +1404,192 @@ function recommendSplit(q) {
   if (q.days === 4) return q.exp === 'exp' ? 'tpl_ul' : 'tpl_pdf';
   if (q.days === 5) return 'tpl_bro';
   return q.exp === 'new' ? 'tpl_pdf' : 'tpl_ppl6';
+}
+
+/* ---------- 38. Private health data: sex, cycle tracking (this phone only) ----------
+   Stored under its own key and never put in the club data, so it is never synced to the Google Sheet,
+   never shown to friends and never included in the club backup. */
+const PRIV_KEY = 'uplift::private';
+let priv = {};
+function loadPriv() { try { priv = JSON.parse(localStorage.getItem(PRIV_KEY) || '{}') || {}; } catch (e) { priv = {}; } }
+function savePriv() { try { localStorage.setItem(PRIV_KEY, JSON.stringify(priv)); } catch (e) { storageFail(); } ver++; }
+function pv(uidv = dev.meId) { if (!uidv) return { log: {} }; return (priv[uidv] ||= { sex: '', cycleOn: false, contra: 'none', typLen: 28, typPeriod: 5, log: {} }); }
+const cycleOn = (uidv = dev.meId) => !!(uidv && priv[uidv] && priv[uidv].cycleOn);
+const CONTRA = { none: 'None / natural cycle', pill: 'Combined pill', minipill: 'Progestin-only pill', iud_h: 'Hormonal IUD', implant: 'Implant or injection', ring: 'Patch or ring', iud_cu: 'Copper IUD (non-hormonal)' };
+const hormonal = c => !['none', 'iud_cu'].includes(c || 'none');
+const FLOW = ['None', 'Spotting', 'Light', 'Medium', 'Heavy'];
+const SYMPTOMS = { fatigue: 'Fatigue', mood: 'Low mood / anxious', bloating: 'Bloating', headache: 'Headache', breasts: 'Breast tenderness', sleep: 'Poor sleep', back: 'Back pain', gut: 'Stomach upset', cravings: 'Cravings' };
+const PHASES = { period: 'Period', follicular: 'Follicular', ovulation: 'Around ovulation', luteal: 'Luteal', late: 'Period due' };
+
+/** Periods (flow light or heavier, gaps of 2+ days split them), cycle lengths and today's estimate. */
+function cycleOf(uidv = dev.meId) {
+  return memo('cyc:' + uidv, () => {
+    const p = pv(uidv), days = Object.keys(p.log).filter(d => (p.log[d].flow || 0) >= 2).sort(), eps = [];
+    for (const d of days) { const last = eps[eps.length - 1]; if (last && dayDiff(last.end, d) <= 2) last.end = d; else eps.push({ start: d, end: d }); }
+    eps.forEach(e => (e.len = dayDiff(e.start, e.end) + 1));
+    const lens = []; for (let i = 1; i < eps.length; i++) { const L = dayDiff(eps[i - 1].start, eps[i].start); eps[i - 1].cycle = L; if (L >= 15 && L <= 60) lens.push(L); }
+    const recent = lens.slice(-6), avgLen = recent.length ? Math.round(avg(recent)) : +p.typLen || 28;
+    const pLen = eps.length ? Math.round(avg(eps.slice(-6).map(e => e.len))) : +p.typPeriod || 5;
+    const last = eps[eps.length - 1] || null, today = todayISO();
+    const day = last ? dayDiff(last.start, today) + 1 : null;
+    return { eps, lens, avgLen, pLen, last, day, next: last ? addDays(last.start, avgLen) : null, hormonal: hormonal(p.contra), varies: recent.length >= 3 ? Math.max(...recent) - Math.min(...recent) : null };
+  });
+}
+/** Estimated phase on a date. Ovulation is estimated at about 14 days before the next period — only an estimate. */
+function phaseOn(uidv, date) {
+  const c = cycleOf(uidv); if (c.hormonal || !c.eps.length) return null;
+  const idx = c.eps.findIndex((e, i) => e.start <= date && (!c.eps[i + 1] || c.eps[i + 1].start > date)); if (idx < 0) return null;
+  const e = c.eps[idx], len = e.cycle || c.avgLen, day = dayDiff(e.start, date) + 1, ov = len - 14;
+  if (day > 60) return null;
+  if (day <= e.len || (!e.cycle && date <= e.end)) return { phase: 'period', day, len };
+  if (!e.cycle && day > c.avgLen) return { phase: 'late', day, len };
+  if (day < ov - 1) return { phase: 'follicular', day, len };
+  if (day <= ov + 1) return { phase: 'ovulation', day, len };
+  return { phase: 'luteal', day, len };
+}
+/** Coach tips for the cycle: based on how she feels, not rules for each phase. */
+function cycleTips(u) {
+  if (!cycleOn(u.id)) return [];
+  const out = [], today = todayISO(), c = cycleOf(u.id), ph = phaseOn(u.id, today), log = pv(u.id).log[today] || {};
+  const add = (pri, ico, title, body) => out.push({ pri, ico, title: title + ' 🔒', body: body + ' (Only you can see this.)' });
+  const strong = log.cramps === 2 || (log.sym || []).includes('fatigue');
+  if (c.hormonal) {
+    if (strong) add(83, '🌙', 'Rough symptoms today', 'Go by feel: train as planned, or lighten it — drop a set and stop 3 reps short — or swap to an incline walk or stretching. Gentle movement often eases cramps.');
+  } else if (!c.eps.length) add(30, '🌙', 'Cycle tracking is on', 'Log the first day of your next period on the Log tab. After a couple of cycles the app shows your own pattern — how you train and feel across your cycle.');
+  else if (ph) {
+    if (ph.phase === 'period') add(strong ? 86 : 45, '🌙', `Period — day ${ph.day}`, strong
+      ? 'Cramps or fatigue today: lighten it (drop a set, about 10% less weight, stop 3 reps short) or swap to an incline walk or stretching. Regular exercise through the month may ease period pain over time.'
+      : 'Research finds strength is barely different on your period, so if you feel good, train as normal. If cramps or tiredness show up, go lighter — there\'s no rule either way.');
+    else if (ph.phase === 'follicular') add(28, '🌱', `Cycle day ${ph.day} (estimated follicular phase)`, 'Some people feel their best in this part of the cycle — if you feel strong, it\'s a good week to chase a record. If not, that\'s normal too; the evidence for planning around phases is weak.');
+    else if (ph.phase === 'ovulation') add(24, '🌙', `Cycle day ${ph.day} (estimated)`, 'Nothing to change — train as planned. (Estimates of ovulation are rough; never use this for contraception.)');
+    else if (ph.phase === 'luteal') add(strong ? 84 : 32, '🌡️', `Cycle day ${ph.day} (estimated luteal phase)`, (strong ? 'Symptoms today: go by feel and lighten the session if you need to. ' : '') +
+      'Body temperature runs about 0.3–0.5 °C higher in this phase, so heat feels harder — drink more, and add electrolytes on long sweaty sessions. Some feel more tired or hungry before a period; keep protein and sleep up.');
+    else if (ph.phase === 'late') add(70, '📅', `Your period is ${ph.day - c.avgLen} day${ph.day - c.avgLen === 1 ? '' : 's'} later than your average`, 'Stress, illness, travel, big diet changes and hard training can all shift a cycle. If there\'s any chance of pregnancy, a test will tell you. If it doesn\'t come for 3 months, see a doctor.');
+  }
+  cycleFlags(u).forEach(f => add(f.pri, f.ico, f.title, f.body));
+  return out;
+}
+/** Gentle health flags from her own log. Never a diagnosis. */
+function cycleFlags(u) {
+  const c = cycleOf(u.id), out = [], p = pv(u.id), today = todayISO();
+  if (c.hormonal) return out;
+  if (c.lens.length >= 2) {
+    const a = avg(c.lens.slice(-3));
+    if (a < 24 || a > 38) out.push({ pri: 50, ico: '🩺', title: `Your recent cycles average ${Math.round(a)} days`, body: 'A typical range is about 24–38 days. It may be nothing, but it\'s worth mentioning to a doctor.' });
+  }
+  if (c.eps.some(e => e.len > 8 && dayDiff(e.start, today) < 120)) out.push({ pri: 50, ico: '🩺', title: 'A recent period lasted more than 8 days', body: 'That\'s longer than typical — worth checking with a doctor.' });
+  const heavy = c.last ? Object.entries(p.log).filter(([d, v]) => d >= c.last.start && d <= c.last.end && v.flow === 4).length : 0;
+  if (heavy >= 2) out.push({ pri: 46, ico: '🩸', title: 'Heavy flow on several days', body: 'Heavy periods are a common cause of low iron, which makes training feel harder. A simple haemoglobin and ferritin blood test is worth doing, especially if you\'re often tired. Iron-rich foods: dal, chana, rajma, spinach, eggs, meat — with vitamin C (lemon, amla) to help absorb it.' });
+  if (c.last && dayDiff(c.last.start, today) > 90) {
+    const wr = weightRate(u.id), losing = wr && wr.pctPerWeek < -0.005;
+    out.push({ pri: 90, ico: '⚠️', title: 'No period logged for over 3 months', body: (losing ? 'You\'re also losing weight — missed periods can be a sign of not eating enough for how much you train. Ease the calorie deficit. ' : '') + 'Please see a doctor about missed periods (unless you simply haven\'t been logging).' });
+  }
+  const crampDays = Object.entries(p.log).filter(([d, v]) => v.cramps === 2 && dayDiff(d, today) < 100).length;
+  if (crampDays >= 6) out.push({ pri: 40, ico: '🩺', title: 'Strong cramps come up often', body: 'If period pain stops you doing everyday things, or is new or getting worse, see a doctor — there are good treatments.' });
+  return out;
+}
+
+/* ---------- 39. Readiness check (everyone) ---------- */
+/** 0–1 score from energy, sleep, soreness and (private) cramps; null until something is logged. */
+function readiness(uidv, date = todayISO()) {
+  const d = dailyOf(uidv, date) || {}, pl = (priv[uidv] && priv[uidv].log[date]) || {}, parts = [];
+  if (num(d.energy) !== null) parts.push((d.energy - 1) / 4);
+  if (num(d.sleep) !== null) parts.push(clamp((d.sleep - 5) / 3, 0, 1));
+  if (num(d.sore) !== null) parts.push((5 - d.sore) / 4);
+  if (cycleOn(uidv) && pl.cramps !== undefined && pl.cramps !== null) parts.push(pl.cramps === 2 ? 0 : pl.cramps === 1 ? 0.5 : 1);
+  if (!parts.length) return null;
+  let score = avg(parts);
+  if (pl.cramps === 2 || +d.energy === 1 || +d.sore === 5) score = Math.min(score, 0.44);
+  return { score, level: score >= 0.7 ? 'high' : score >= 0.45 ? 'ok' : 'low', n: parts.length };
+}
+const READY_TEXT = {
+  high: ['🟢', 'Ready to go', 'Good day to push — go for the top of your rep ranges, or a record.'],
+  ok: ['⚪', 'Normal day', 'Train as planned.'],
+  low: ['🟠', 'Take it easier today', 'About 10% lighter, one set fewer, and stop 3 reps short — or swap to an incline walk or stretching. A lighter day still counts.']
+};
+function readinessCard({ inLogger = false } = {}) {
+  const u = me(), date = todayISO(), d = dailyOf(u.id, date) || {}, pl = pv(u.id).log[date] || {}, r = readiness(u.id, date), on = cycleOn(u.id);
+  const row = (label, k, opts, cur) => `<div class="fld">${label}<div class="pills">${opts.map(([v, l]) => `<button type="button" class="pill" data-act="rd" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div></div>`;
+  const sleepOpts = [[4.5, 'Under 5 h'], [5.5, '5–6 h'], [6.5, '6–7 h'], [7.5, '7–8 h'], [8.5, '8 h +']];
+  const sleepCur = num(d.sleep) === null ? '' : sleepOpts.reduce((b, o) => (Math.abs(o[0] - d.sleep) < Math.abs(b[0] - d.sleep) ? o : b))[0];
+  const t = r ? READY_TEXT[r.level] : null, dr = dev.draft;
+  return `<section class="card stack"><div class="sec-title"><h3>Readiness check</h3><span class="small muted">10 seconds · optional</span></div>
+    ${row('Energy', 'energy', [[1, '1 😩'], [2, '2'], [3, '3'], [4, '4'], [5, '5 ⚡']], d.energy ?? '')}
+    ${row('Sleep last night', 'sleep', sleepOpts, sleepCur)}
+    ${row('Soreness', 'sore', [[1, 'None'], [2, 'A bit'], [3, 'Some'], [4, 'A lot'], [5, 'Very']], d.sore ?? '')}
+    ${on ? row('Cramps 🔒 private', 'cramps', [[0, 'None'], [1, 'Mild'], [2, 'Strong']], pl.cramps ?? '') : ''}
+    ${t ? `<div class="note"><b>${t[0]} ${t[1]}</b><div class="small">${esc(t[2])}</div>
+      ${inLogger && r.level === 'low' && dr && dr.kind === 'lift' && !dr.light ? '<button class="btn sm primary" style="margin-top:8px" data-act="lighten">Make today lighter</button>' : ''}
+      ${inLogger && dr && dr.light ? '<p class="small" style="margin-top:6px">✓ Lighter session: one set fewer and ~10% less weight in the suggestions.</p>' : ''}</div>` : '<p class="tiny muted">Tap how you feel. On a low day the coach suggests lighter weights; on a great day it says go for it.</p>'}
+  </section>`;
+}
+/** ~10% lighter suggestion, rounded to the weight steps you can actually load. */
+function lightTip(tip, u, x) {
+  if (!tip || tip.w === null || tip.w === undefined) return tip ? { ...tip, text: 'Lighter day: stop 3 reps short. ' + tip.text } : tip;
+  const step = W.in(W.step(u, x.eq), u), w = Math.max(step, Math.round(tip.w * 0.9 / step) * step);
+  return { ...tip, w, up: false, text: `Lighter day: about ${W.fmt(w, u)} and stop 3 reps short. (${tip.text})` };
+}
+
+/* ---------- 40. Cycle UI pieces ---------- */
+function cycleTodayCard(u) {
+  if (!cycleOn(u.id)) return '';
+  const c = cycleOf(u.id), ph = phaseOn(u.id, todayISO()), log = pv(u.id).log[todayISO()] || {};
+  const status = c.hormonal ? 'Symptom tracking (hormonal contraception — no phase estimates)'
+    : !c.eps.length ? 'Log the first day of your next period to start'
+    : ph ? `${PHASES[ph.phase]} · cycle day ${ph.day}${ph.phase !== 'period' ? ' (estimated)' : ''}` : 'Waiting for your next period log';
+  return `<section class="card stack"><div class="sec-title"><h3>Your cycle</h3><span class="chip">🔒 Only you</span></div>
+    <p><b>${esc(status)}</b></p>
+    ${!c.hormonal && c.next ? `<p class="small muted">Next period estimated around ${esc(fmtDate(c.next))} · average cycle ${c.avgLen} days${c.lens.length < 2 ? ' (from your settings until you\'ve logged 2 cycles)' : ''}${c.varies !== null && c.varies >= 7 ? ' · your cycles vary, so treat this as rough' : ''}</p>` : ''}
+    <div class="row">${(log.flow || 0) >= 2 ? '<span class="chip solid">Period logged today</span>' : '<button class="btn sm" data-act="cy-start">🩸 My period started today</button>'}<button class="btn sm ghost" data-act="tab" data-tab="log">Log symptoms</button></div>
+  </section>`;
+}
+function cycleLogCard(date) {
+  const u = me(); if (!cycleOn(u.id)) return '';
+  const log = pv(u.id).log[date] || {}, ph = phaseOn(u.id, date), c = cycleOf(u.id);
+  return `<section class="card stack"><div class="sec-title"><h3>Cycle</h3><span class="chip">🔒 Stays on this phone</span></div>
+    ${ph && !c.hormonal ? `<p class="small">${esc(PHASES[ph.phase])} · cycle day ${ph.day}${ph.phase !== 'period' ? ' (estimated)' : ''}</p>` : ''}
+    <div class="fld">Flow<div class="pills">${FLOW.map((l, i) => `<button type="button" class="pill" data-act="cy-flow" data-v="${i}" aria-pressed="${(log.flow || 0) === i}">${i === 4 ? '🩸 ' : ''}${l}</button>`).join('')}</div></div>
+    <div class="fld">Cramps<div class="pills">${[[0, 'None'], [1, 'Mild'], [2, 'Strong']].map(([v, l]) => `<button type="button" class="pill" data-act="cy-cramps" data-v="${v}" aria-pressed="${log.cramps === v}">${l}</button>`).join('')}</div></div>
+    <div class="fld">Other symptoms<div class="pills">${Object.entries(SYMPTOMS).map(([k, l]) => `<button type="button" class="pill" data-act="cy-sym" data-v="${k}" aria-pressed="${(log.sym || []).includes(k)}">${l}</button>`).join('')}</div></div>
+    <p class="tiny muted">Log the flow on each period day — the app works out your cycle from it. Spotting doesn't count as a period start. Feeling rough? Mark it a 🫠 Rough day above: friends only ever see "day off".</p>
+  </section>`;
+}
+function cyclePrivateSettings() {
+  const u = me(), p = pv(u.id), opt = (v, cur, l) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`;
+  return `<section class="card stack"><div class="sec-title"><h3>Private health</h3><span class="chip">🔒 This phone only</span></div>
+    <p class="small muted">Everything here stays on this phone. It is never sent to the club's Google Sheet, never shown to friends or the organiser, and isn't part of the club backup.</p>
+    <div class="grid3"><label class="fld">Sex (optional)<select id="pvSex">${opt('', p.sex, 'Prefer not to say')}${opt('f', p.sex, 'Female')}${opt('m', p.sex, 'Male')}</select></label>
+      <label class="fld">Contraception<select id="pvContra" ${p.cycleOn ? '' : 'disabled'}>${Object.entries(CONTRA).map(([k, l]) => opt(k, p.contra, l)).join('')}</select></label>
+      <label class="fld">Typical cycle length (days)<input type="number" id="pvLen" value="${esc(p.typLen)}" min="15" max="60" ${p.cycleOn ? '' : 'disabled'}></label></div>
+    <label class="check"><input type="checkbox" id="pvCycle" ${p.cycleOn ? 'checked' : ''}><span><b>Track my menstrual cycle</b> — symptom-led coach tips, your personal pattern, and gentle health flags</span></label>
+    <div class="row"><button class="btn sm ghost" data-act="export-private">Export my private data</button><button class="btn sm danger" data-act="delete-private">Delete my private data</button></div>
+    <p class="tiny muted">If you lose this phone without an export, this history is gone — that's the price of keeping it truly private. Not medical advice; estimates of cycle phases are rough and must never be used as contraception.</p>
+  </section>`;
+}
+function cycleAnalysis(uidv) {
+  if (uidv !== dev.meId || !cycleOn(uidv)) return '';
+  const c = cycleOf(uidv), p = pv(uidv);
+  if (!c.eps.length && !Object.keys(p.log).length) return `<section class="card"><h3>Your cycle pattern 🔒</h3><p class="small muted">Log your period and symptoms for a cycle or two and your personal pattern appears here.</p></section>`;
+  const phases = c.hormonal ? [] : ['period', 'follicular', 'ovulation', 'luteal'];
+  const rows = phases.map(ph => {
+    const ss = sessionsOf(uidv).filter(s => countsAsSession(s) && phaseOn(uidv, s.date)?.phase === ph);
+    const dd = dailiesOf(uidv).filter(d => phaseOn(uidv, d.date)?.phase === ph);
+    const en = dd.map(d => num(d.energy)).filter(x => x !== null), felt = ss.filter(s => s.felt).map(s => +s.felt);
+    const prs = sum(ss.map(s => (prsOf(uidv).bySession[s.id] || []).length));
+    return { ph, n: ss.length, felt: felt.length ? avg(felt) : null, en: en.length ? avg(en) : null, prs, prRate: ss.length ? prs / ss.length : null };
+  });
+  const symCount = {}, logged = Object.entries(p.log).filter(([d]) => dayDiff(d, todayISO()) < 180);
+  logged.forEach(([, v]) => { (v.sym || []).forEach(k => (symCount[k] = (symCount[k] || 0) + 1)); if (v.cramps) symCount.cramps = (symCount.cramps || 0) + 1; });
+  const symRows = Object.entries(symCount).map(([k, n]) => ({ label: k === 'cramps' ? 'Cramps' : SYMPTOMS[k], v: n, tip: `${k === 'cramps' ? 'Cramps' : SYMPTOMS[k]}: ${n} days in the last 6 months` })).sort((a, b) => b.v - a.v);
+  const enough = rows.filter(r => r.n >= 2).length >= 2;
+  return `<section class="card stack" style="grid-column:1/-1"><div class="sec-title"><h3>Your cycle pattern</h3><span class="chip">🔒 Only you</span></div>
+    <p class="small muted">Research says the average effect of cycle phase on strength is tiny, but everyone is different. This is <b>your</b> pattern, from your own logs.</p>
+    ${phases.length ? `<div class="table-wrap"><table><thead><tr><th>Phase</th><th class="r">Sessions</th><th class="r">Avg feel (1–5)</th><th class="r">Avg energy (1–5)</th><th class="r">Records per session</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${esc(PHASES[r.ph])}${r.ph !== 'period' ? ' <span class="tiny muted">(est.)</span>' : ''}</td><td class="r">${r.n}</td><td class="r">${r.felt === null ? '—' : fmtNum(r.felt, 1)}</td><td class="r">${r.en === null ? '—' : fmtNum(r.en, 1)}</td><td class="r">${r.prRate === null ? '—' : fmtNum(r.prRate, 2)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="small">${enough ? (() => { const best = rows.filter(r => r.n >= 2 && r.felt !== null).sort((a, b) => b.felt - a.felt); return best.length >= 2 && best[0].felt - best[best.length - 1].felt >= 0.5 ? `Your sessions tend to feel best in the <b>${esc(PHASES[best[0].ph].toLowerCase())}</b> phase and hardest in the <b>${esc(PHASES[best[best.length - 1].ph].toLowerCase())}</b> phase.` : 'So far your sessions feel about the same across your cycle — no need to change anything.'; })() : 'Keep logging — after 2–3 cycles this shows whether any part of your cycle feels different for you.'}</p>` : '<p class="small">On hormonal contraception there are no natural phases, so this shows your symptoms only.</p>'}
+    ${c.lens.length ? `<div><p class="k" style="margin:6px 0">Cycle lengths</p>${barChart({ bars: c.eps.filter(e => e.cycle).slice(-12).map(e => ({ label: fmtShort(e.start), v: e.cycle, tip: `Cycle from ${fmtShort(e.start)}: ${e.cycle} days, period ${e.len} days` })), ref: { y: c.avgLen, label: 'Avg ' + c.avgLen }, height: 170 })}</div>` : ''}
+    ${symRows.length ? `<div><p class="k" style="margin:6px 0">Most common symptoms (last 6 months)</p>${hbarChart({ rows: symRows, fmt: v => v + ' days' })}</div>` : ''}
+  </section>`;
 }
 
 /* ---------- 18. Charts (hand-built SVG with hover tooltips) ---------- */
@@ -1599,8 +1794,9 @@ const GAS_CODE = String.raw`/**
  * After editing this script, deploy a NEW VERSION for changes to take effect.
  *
  * How it works: every record (a session, a day's log, a goal...) is stored separately and the newest
- * copy wins, so friends logging at the same time never overwrite each other. Members can add and edit
- * their own records; deleting anything, and club settings, need the organiser passcode.
+ * copy wins, so friends logging at the same time never overwrite each other. Each member signs in with
+ * their own PIN and can only add or edit their own records. Deleting anything, club settings and
+ * resetting a forgotten PIN need the organiser passcode. PINs are stored hashed in Script Properties.
  */
 const SECRET = 'change-me-club-passcode';            // shared with everyone in the club
 const ADMIN_SECRET = 'change-me-organiser-passcode'; // organiser only
@@ -1622,7 +1818,35 @@ function doPost(e) {
     if (req.secret !== SECRET) return out({ ok: false, error: 'Wrong club passcode' });
     const admin = ADMIN_SECRET !== 'change-me-organiser-passcode' && req.admin === ADMIN_SECRET;
     if (req.action === 'check') return out({ ok: true, admin: admin });
+    const who = String(req.who || ''), pin = String(req.pin || '');
+    if (req.action === 'claim') {
+      if (!who || !/^\d{4,8}$/.test(pin)) return out({ ok: false, error: 'The PIN must be 4 to 8 digits' });
+      const c = checkPin(who, pin, true);
+      return out(c.ok ? { ok: true, created: !!c.created } : { ok: false, error: c.error });
+    }
+    if (req.action === 'changePin') {
+      const c = checkPin(who, pin, false);
+      if (!c.ok) return out({ ok: false, error: c.error || 'Wrong PIN' });
+      if (!/^\d{4,8}$/.test(String(req.newPin || ''))) return out({ ok: false, error: 'The new PIN must be 4 to 8 digits' });
+      PropertiesService.getScriptProperties().setProperty('pin_' + who, hashPin(who, String(req.newPin)));
+      return out({ ok: true });
+    }
+    if (req.action === 'resetPin') {
+      if (!admin) return out({ ok: false, error: 'Only the organiser can reset a PIN' });
+      const props = PropertiesService.getScriptProperties();
+      props.deleteProperty('pin_' + req.target); props.deleteProperty('fail_' + req.target);
+      return out({ ok: true });
+    }
     if (req.action !== 'sync') return out({ ok: false, error: 'Unknown action' });
+    // Who is this phone? Members must prove it with their PIN; a phone that hasn't picked a member can only download.
+    if (who && !admin) {
+      if (!/^\d{4,8}$/.test(pin)) {
+        const has = !!PropertiesService.getScriptProperties().getProperty('pin_' + who);
+        return out({ ok: false, pinNeeded: !has, badPin: has, error: has ? 'PIN needed' : 'Set a PIN for your profile' });
+      }
+      const c = checkPin(who, pin, true);
+      if (!c.ok) return out({ ok: false, badPin: true, error: c.error });
+    }
 
     const ss = book(), doc = readDoc(ss), now = new Date().toISOString(), fix = {};
     let changed = false;
@@ -1638,11 +1862,11 @@ function doPost(e) {
         if (!rec || typeof rec !== 'object' || doc.tomb[id]) return;
         const cur = doc[c][id];
         if (!admin) {
+          // members may only write records that belong to them
           if (ADMIN_COLLS.indexOf(c) >= 0) return refuse(c, id);
-          if (c === 'goals' && rec.uid === 'group') return refuse(c, id);
-          if (cur && ownerOf(c, cur) && rec.by && ownerOf(c, cur) !== rec.by && c !== 'splits') return refuse(c, id);
+          if (!who || ownerOf(c, rec) !== who || (cur && ownerOf(c, cur) !== who)) return refuse(c, id);
         }
-        if (!cur || String(rec.u || '') > String(cur.u || '')) { rec._s = now; doc[c][id] = rec; changed = true; }
+        if (!cur || String(rec.u || '') > String(cur.u || '')) { rec._s = now; if (!admin) rec.by = who; doc[c][id] = rec; changed = true; }
       });
     });
     const tomb = req.tomb || {};
@@ -1670,6 +1894,26 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function hashPin(who, pin) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'uplift|' + who + '|' + pin));
+}
+/** Checks a member's PIN. A profile without a PIN takes the first PIN offered. 5 wrong tries lock it for 10 minutes. */
+function checkPin(who, pin, allowCreate) {
+  const props = PropertiesService.getScriptProperties(), key = 'pin_' + who, failKey = 'fail_' + who, nowMs = Date.now();
+  const fail = JSON.parse(props.getProperty(failKey) || '{"n":0,"until":0}');
+  if (fail.until > nowMs) return { ok: false, error: 'Too many wrong PINs — try again in 10 minutes' };
+  const stored = props.getProperty(key);
+  if (!stored) {
+    if (!allowCreate) return { ok: false, error: 'No PIN set yet' };
+    props.setProperty(key, hashPin(who, pin));
+    return { ok: true, created: true };
+  }
+  if (stored === hashPin(who, pin)) { props.deleteProperty(failKey); return { ok: true }; }
+  fail.n++; if (fail.n >= 5) { fail.n = 0; fail.until = nowMs + 10 * 60 * 1000; }
+  props.setProperty(failKey, JSON.stringify(fail));
+  return { ok: false, error: 'Wrong PIN' };
 }
 
 function out(obj) {
@@ -1806,11 +2050,14 @@ function renderWho(v) {
 }
 /** Setup quiz: experience, goal, days, equipment → suggested split and starting targets. */
 async function setupQuiz({ forOther = false } = {}) {
-  const q = { name: '', unit: 'kg', exp: 'new', goal: 'fat', days: 4, equip: 'gym', wt: '' };
+  const q = { name: '', unit: 'kg', exp: 'new', goal: 'fat', days: 4, equip: 'gym', wt: '', pin: '', sex: '', cyc: false };
+  const needPin = !!dev.syncUrl && !forOther;
   const opt = (k, v, title, sub) => `<button type="button" class="quiz-opt" data-qk="${k}" data-qv="${v}" aria-pressed="${String(q[k]) === String(v)}"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
   const steps = [
     () => `<h2>${forOther ? 'Add a member' : 'Let\'s set you up'}</h2><label class="fld">Name<input type="text" id="qName" maxlength="30" value="${esc(q.name)}" autocomplete="off"></label>
       <div class="fld">Weights in<div class="seg"><button type="button" data-qk="unit" data-qv="kg" aria-pressed="${q.unit === 'kg'}">Kilograms (kg)</button><button type="button" data-qk="unit" data-qv="lb" aria-pressed="${q.unit === 'lb'}">Pounds (lb)</button></div></div>
+      ${forOther ? '' : `<div class="fld">Sex (optional · private, stays on this phone)<div class="seg"><button type="button" data-qk="sex" data-qv="f" aria-pressed="${q.sex === 'f'}">Female</button><button type="button" data-qk="sex" data-qv="m" aria-pressed="${q.sex === 'm'}">Male</button><button type="button" data-qk="sex" data-qv="" aria-pressed="${q.sex === ''}">Skip</button></div></div>`}
+      ${needPin ? `<label class="fld">Choose a PIN (4–8 digits) — it stops anyone else logging as you<input type="password" inputmode="numeric" id="qPin" maxlength="8" value="${esc(q.pin)}" autocomplete="new-password"></label>` : ''}
       <label class="fld">Body weight (optional — used for your protein target)<input type="number" inputmode="decimal" id="qWt" value="${esc(q.wt)}" placeholder="${q.unit}"></label>`,
     () => `<h2>How long have you been training?</h2><div class="quiz-opts">${opt('exp', 'new', 'New or coming back', 'Less than 6 months of regular training')}${opt('exp', 'mid', 'Intermediate', '6 months to 2 years')}${opt('exp', 'exp', 'Experienced', '2+ years, comfortable with barbell lifts')}</div>`,
     () => `<h2>What's your main goal?</h2><div class="quiz-opts">${opt('goal', 'fat', 'Lose fat', 'Keep muscle, drop the scale slowly')}${opt('goal', 'muscle', 'Build muscle', 'Grow, accept a slow weight gain')}${opt('goal', 'recomp', 'Both — recomposition', 'Lose fat and gain muscle at the same time')}${opt('goal', 'strength', 'Get stronger', 'Bigger numbers on the main lifts')}${opt('goal', 'fitness', 'General fitness', 'Feel good, move well, stay consistent')}</div>`,
@@ -1828,14 +2075,14 @@ async function setupQuiz({ forOther = false } = {}) {
           <label class="fld">Cardio min / week<input type="number" id="qtC" value="${q.t.cardio}" step="10"></label>
           <label class="fld">Water L / day<input type="number" id="qtW" value="${q.t.water}" step="0.5"></label>
           <label class="fld">Sleep h / night<input type="number" id="qtSl" value="${q.t.sleep}" step="0.5"></label>
-        </div><p class="tiny muted">Protein guide from your plan: about 1.6–2 g per kg of body weight. Targets only ever compare you with yourself.</p>`;
+        </div>${q.sex === 'f' ? `<label class="check"><input type="checkbox" id="qCyc" ${q.cyc ? 'checked' : ''}><span><b>Track my menstrual cycle</b> 🔒 — private to this phone; symptom-based tips and your own pattern over time</span></label>` : ''}<p class="tiny muted">Protein guide from your plan: about 1.6–2 g per kg of body weight. Targets only ever compare you with yourself.</p>`;
     }
   ];
   let i = 0;
   const readStep = () => {
-    if (i === 0) { q.name = $('#qName').value.trim(); q.wt = $('#qWt').value; }
+    if (i === 0) { q.name = $('#qName').value.trim(); q.wt = $('#qWt').value; if ($('#qPin')) q.pin = $('#qPin').value.trim(); }
     if (i === 4) {
-      q.split = $('#qSplit').value;
+      q.split = $('#qSplit').value; q.cyc = !!$('#qCyc')?.checked;
       q.t = { sessions: clamp(+$('#qtS').value || 4, 2, 7), steps: Math.max(TARGET_MIN.steps, +$('#qtSt').value || 7500), prot: Math.max(TARGET_MIN.prot, +$('#qtP').value || 100),
         cardio: Math.max(TARGET_MIN.cardio, +$('#qtC').value || 60), water: Math.max(1, +$('#qtW').value || 3), sleep: Math.max(6, +$('#qtSl').value || 7), kcal: null };
     }
@@ -1855,6 +2102,7 @@ async function setupQuiz({ forOther = false } = {}) {
     readStep();
     if (r === 'alt') { i--; show(); continue; }
     if (i === 0 && !q.name) { toast('Enter a name'); show(); continue; }
+    if (i === 0 && needPin && !/^\d{4,8}$/.test(q.pin)) { toast('Choose a PIN of 4–8 digits'); show(); continue; }
     if (i === 0 && users().some(u => u.name.toLowerCase() === q.name.toLowerCase())) { toast('That name is already in the club'); show(); continue; }
     if (i < steps.length - 1) { i++; show(); continue; }
     break;
@@ -1864,7 +2112,8 @@ async function setupQuiz({ forOther = false } = {}) {
   const u = put('users', { id: uid('u'), name: q.name, unit: q.unit, exp: q.exp, goal: q.goal, days: q.days, equip: q.equip, splitId: q.split, targets: q.t,
     startWt: q.wt ? W.in(q.wt, { unit: q.unit }) : null, color, weak: '', injured: [], share: { wt: 'pct', meas: 'pct', food: 'show' }, created: nowISO() });
   if (q.wt) put('daily', { id: u.id + '|' + todayISO(), uid: u.id, date: todayISO(), wt: W.in(q.wt, u), status: 'ok' });
-  if (!forOther) { dev.meId = u.id; persistDev(); }
+  if (!forOther) { const p = pv(u.id); p.sex = q.sex; p.cycleOn = q.sex === 'f' && q.cyc; savePriv(); }
+  if (!forOther) { dev.meId = u.id; dev.pin = q.pin; persistDev(); if (dev.syncUrl) syncNow(); }
   toast(forOther ? `${u.name} added to the club` : `Welcome, ${u.name}!`);
   ui.tab = 'today'; render();
   return u;
@@ -1894,6 +2143,7 @@ function renderToday(v) {
         <div><b>${prsOf(u.id).list.filter(p => p.date >= wk).length}</b><span>Personal records this week</span></div>
       </div>
     </section>
+    ${cycleTodayCard(u)}
     <div class="cols wide-l">
       <section class="card"><div class="sec-title"><h3>Coach</h3><span class="small muted">${notes.length} note${notes.length === 1 ? '' : 's'}</span></div>
         <div class="coach">${shown.map(n => `<div class="coach-item"><span class="ci">${n.ico}</span><div><b>${esc(n.title)}</b><p class="small">${esc(n.body)}</p>
@@ -1907,7 +2157,8 @@ function renderToday(v) {
       <p class="tiny muted" style="margin-top:8px">Tap to mark a target as hit. Enter exact numbers on the Log tab.</p>
       <div class="row" style="margin-top:10px"><span class="small muted">Not training today?</span>
         <button class="pill" data-act="day-status" data-s="sick" aria-pressed="${d.status === 'sick'}">🤒 Sick day</button>
-        <button class="pill" data-act="day-status" data-s="travel" aria-pressed="${d.status === 'travel'}">🧳 Travel day</button></div>
+        <button class="pill" data-act="day-status" data-s="travel" aria-pressed="${d.status === 'travel'}">🧳 Travel day</button>
+        <button class="pill" data-act="day-status" data-s="rough" aria-pressed="${d.status === 'rough'}">🫠 Rough day</button></div>
     </section>
     <div class="cols">
       <section class="card"><div class="sec-title"><h3>This week's league</h3><button class="link small" data-act="tab" data-tab="club">Club</button></div>
@@ -1989,6 +2240,7 @@ function renderTrain(v) {
   const split = userSplit(u), next = nextDayOf(u), recent = [...sessionsOf(u.id)].reverse();
   const names = [...new Set(recent.filter(s => s.kind === 'lift').map(s => s.name))].slice(0, 5);
   v.innerHTML = `<div class="stack">
+    ${readinessCard()}
     <section class="card stack"><div class="sec-title"><h2>Start a session</h2><span class="small muted">${esc(split.name)} · <button class="link" data-act="tab" data-tab="plan">change</button></span></div>
       <div class="start-grid">${split.days.map((d, i) => `<button class="start ${next && next.idx === i ? 'next' : ''}" data-act="start-day" data-idx="${i}">
         <span class="k" style="color:inherit;opacity:.7">${next && next.idx === i ? 'Next up' : 'Day ' + (i + 1)}</span><b>${esc(d.name)}</b>
@@ -2045,7 +2297,7 @@ function editSession(id) {
 function renderLogger(v) {
   const d = dev.draft, u = me(), unit = W.lab(u);
   const exCard = (en, i) => {
-    const x = EX(en.e), tip = x.tr !== 'card' ? progTip(u, en.e, en.r, d.id) : null, note = db.notes[u.id + '|' + en.e];
+    const x = EX(en.e), tip0 = x.tr !== 'card' ? progTip(u, en.e, en.r, d.id) : null, tip = d.light && x.tr === 'wr' ? lightTip(tip0, u, x) : tip0, note = db.notes[u.id + '|' + en.e];
     const last = lastEntry(u.id, en.e, d.id), lastSets = last ? last.entry.sets : [];
     const ph = j => { const ls = lastSets[j] || lastSets[lastSets.length - 1] || {}; return { w: tip && tip.w !== null && tip.w !== undefined ? W.raw(tip.w, u) : ls.w ? W.raw(+ls.w, u) : '', r: ls.r ?? '', t: ls.t ?? '' }; };
     const head = x.tr === 't' ? `<div class="set-head t1"><span>Set</span><span>Seconds</span><span></span></div>`
@@ -2077,6 +2329,7 @@ function renderLogger(v) {
       ${d.note ? `<p class="small note">${esc(d.note)}</p>` : ''}
       ${(d.skipped || []).length ? `<p class="small note">🩼 Skipped for your injury flag: ${d.skipped.map(e => esc(EX(e).name)).join(', ')}</p>` : ''}
     </section>
+    ${d.kind !== 'mobility' && !d.id ? readinessCard({ inLogger: true }) : ''}
     ${d.wuList.length ? `<section class="card"><div class="sec-title"><h3>Warm-up</h3><span class="small muted">${d.wu.length}/${d.wuList.length} done</span></div>${tickList(d.wuList, d.wu, WARM, 'wu')}</section>` : ''}
     ${d.ex.length || d.kind === 'lift' ? `<section class="stack" style="gap:10px">${d.ex.map(exCard).join('')}
       <div class="row"><button class="btn ghost" data-act="ex-add">＋ Add exercise</button>${weakSugg ? `<button class="btn ghost" data-act="ex-add-id" data-e="${weakSugg.id}">🎯 Add weak-point sets: ${esc(weakSugg.name)}</button>` : ''}</div></section>` : ''}
@@ -2102,7 +2355,7 @@ function draftInput(t) {
 async function saveDraft() {
   const d = dev.draft, u = me(); if (!d) return;
   const ex = d.ex.map(en => {
-    const x = EX(en.e), tip = x.tr === 'wr' ? progTip(u, en.e, en.r, d.id) : null, last = lastEntry(u.id, en.e, d.id);
+    const x = EX(en.e), tip0 = x.tr === 'wr' ? progTip(u, en.e, en.r, d.id) : null, tip = d.light ? lightTip(tip0, u, x) : tip0, last = lastEntry(u.id, en.e, d.id);
     const sets = en.sets.map((st, j) => {
       if (x.tr === 't') return num(st.t) ? { t: +st.t } : null;
       if (!num(st.r)) return null;
@@ -2116,7 +2369,7 @@ async function saveDraft() {
   if (!ex.length && !cardio.length && !d.cd.length) return toast('Log at least one set, some cardio or a stretch');
   const before = snapshotRewards(u.id);
   const rec = { id: d.id || uid('s'), uid: u.id, date: d.date, time: d.time, kind: d.kind, name: d.name.trim() || 'Session', splitId: d.splitId, dayIdx: d.dayIdx,
-    ex, cardio, wu: d.wu, wuList: d.wuList, cd: d.cd, cdList: d.cdList, felt: d.felt, dur: num(d.dur) ?? (d.started ? Math.round((Date.now() - d.started) / 60000) : null), notes: d.notes };
+    ex, cardio, wu: d.wu, wuList: d.wuList, cd: d.cd, cdList: d.cdList, light: !!d.light, ready: readiness(u.id, d.date)?.level || null, felt: d.felt, dur: num(d.dur) ?? (d.started ? Math.round((Date.now() - d.started) / 60000) : null), notes: d.notes };
   if (d.id && db.sessions[d.id]) rec.created = db.sessions[d.id].created;
   else rec.created = nowISO();
   put('sessions', rec);
@@ -2203,8 +2456,8 @@ function renderLog(v) {
   v.innerHTML = `<div class="stack">
     <section class="card stack">
       <div class="row spread"><button class="icon-btn" data-act="log-day" data-d="-1" aria-label="Previous day">‹</button><div style="text-align:center"><h2>${date === todayISO() ? 'Today' : esc(fmtDate(date))}</h2><input type="date" id="logDate" value="${date}" max="${todayISO()}" style="min-height:32px;width:auto;margin-top:4px"></div><button class="icon-btn" data-act="log-day" data-d="1" ${date >= todayISO() ? 'disabled' : ''} aria-label="Next day">›</button></div>
-      <div class="seg" style="align-self:center">${[['ok', 'Normal day'], ['sick', '🤒 Sick'], ['travel', '🧳 Travel']].map(([k, l]) => `<button data-act="dl-status" data-s="${k}" aria-pressed="${(d.status || 'ok') === k}">${l}</button>`).join('')}</div>
-      ${d.status === 'sick' || d.status === 'travel' ? '<p class="small note">This day is taken off your weekly target and pauses your streak. Goals get an extra day too.</p>' : ''}
+      <div class="seg" style="align-self:center">${[['ok', 'Normal'], ['sick', '🤒 Sick'], ['travel', '🧳 Travel'], ['rough', '🫠 Rough']].map(([k, l]) => `<button data-act="dl-status" data-s="${k}" aria-pressed="${(d.status || 'ok') === k}">${l}</button>`).join('')}</div>
+      ${['sick', 'travel', 'rough'].includes(d.status) ? `<p class="small note">This day is taken off your weekly target and pauses your streak. Goals get an extra day too.${d.status === 'rough' ? ' Friends only see "day off".' : ''}</p>` : ''}
       <div class="grid3">
         <label class="fld"><span>Body weight <span class="muted">${W.lab(u)}</span></span><input type="number" inputmode="decimal" step="any" data-dl="wt" value="${num(d.wt) === null ? '' : W.raw(+d.wt, u, 2)}"></label>
         <label class="fld"><span>Steps <span class="muted">/${fmtNum(t.steps)}</span></span><input type="number" inputmode="numeric" data-dl="steps" value="${esc(d.steps ?? '')}"></label>
@@ -2217,6 +2470,7 @@ function renderLog(v) {
       ${ch ? `<label class="check"><input type="checkbox" data-act="chk" data-id="${esc(ch.id)}" ${d.chk && d.chk[ch.id] ? 'checked' : ''}><span><b>Challenge check-in:</b> ${esc(ch.title)}</span></label>` : ''}
       <p class="tiny muted">Saves as you type. Weigh in first thing in the morning; the app uses a 7-day average so daily swings don't matter.</p>
     </section>
+    ${cycleLogCard(date)}
     <section class="card stack"><div class="sec-title"><h3>Protein quick-add</h3><span class="small">${fmtNum(d.prot || 0, 1)} / ${t.prot} g</span></div>
       <div class="prog"><i style="width:${Math.min(100, 100 * (+d.prot || 0) / t.prot)}%"></i></div>
       <div class="pills">${foods.map(f => `<button class="pill" data-act="food" data-id="${esc(f.id)}" title="${esc(f.unit)} · ${f.p} g protein · ${f.k} kcal">${esc(f.name)} <span class="tiny">+${fmtNum(f.p, 1)}g</span></button>`).join('')}<button class="pill" data-act="food-new">＋ Custom food</button></div>
@@ -2230,7 +2484,7 @@ function renderLog(v) {
         ${meas.slice(0, 8).map(m => `<tr><td>${esc(fmtShort(m.date))}</td>${Object.keys(BODY_METRICS).filter(k => k !== 'wt').map(k => `<td class="r">${m[k] ? L.raw(+m[k], u) : '—'}</td>`).join('')}${isAdmin() ? `<td><button class="btn xs danger" data-act="del-rec" data-c="meas" data-id="${esc(m.id)}">Delete</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}
     </section>
     <section class="card"><h3>Last 14 days</h3><div class="table-wrap"><table><thead><tr><th>Day</th><th class="r">Weight</th><th class="r">Steps</th><th class="r">Protein</th><th class="r">kcal</th><th class="r">Water</th><th class="r">Sleep</th><th>Status</th></tr></thead><tbody>
-      ${recent.map(r => `<tr><td><button class="link" data-act="log-goto" data-d="${r.date}">${esc(fmtDate(r.date))}</button></td><td class="r">${num(r.wt) !== null ? W.raw(+r.wt, u) : '—'}</td><td class="r ${num(r.steps) >= t.steps ? 'good' : ''}">${fmtNum(r.steps)}</td><td class="r ${num(r.prot) >= t.prot ? 'good' : ''}">${fmtNum(r.prot)}</td><td class="r">${fmtNum(r.kcal)}</td><td class="r">${fmtNum(r.water, 1)}</td><td class="r">${fmtNum(r.sleep, 1)}</td><td>${r.status === 'sick' ? '🤒' : r.status === 'travel' ? '🧳' : ''}</td></tr>`).join('')}</tbody></table></div>
+      ${recent.map(r => `<tr><td><button class="link" data-act="log-goto" data-d="${r.date}">${esc(fmtDate(r.date))}</button></td><td class="r">${num(r.wt) !== null ? W.raw(+r.wt, u) : '—'}</td><td class="r ${num(r.steps) >= t.steps ? 'good' : ''}">${fmtNum(r.steps)}</td><td class="r ${num(r.prot) >= t.prot ? 'good' : ''}">${fmtNum(r.prot)}</td><td class="r">${fmtNum(r.kcal)}</td><td class="r">${fmtNum(r.water, 1)}</td><td class="r">${fmtNum(r.sleep, 1)}</td><td>${r.status === 'sick' ? '🤒' : r.status === 'travel' ? '🧳' : r.status === 'rough' ? '🫠' : ''}</td></tr>`).join('')}</tbody></table></div>
       <p class="tiny muted" style="margin-top:6px">Green = target hit.</p></section>
   </div>`;
 }
@@ -2529,8 +2783,8 @@ function renderClub(v) {
     </section>
     <div class="cols">
       <section class="card"><h3>Activity</h3>${feedHtml(ui.feedAll ? 80 : 12)}<button class="link small" style="margin-top:8px" data-act="feed-all">${ui.feedAll ? 'Show less' : 'Show more'}</button></section>
-      <section class="card stack"><div class="sec-title"><h3>Members (${users().length})</h3><button class="btn sm" data-act="add-member">＋ Add member</button></div>
-        <div class="list">${users().map(u => { const lv = levelOf(xpOf(u.id)), st = streakOf(u.id); return `<div class="li">${avatar(u)}<span class="grow"><b>${esc(u.name)}</b>${set.organiser === u.id ? ' <span class="chip">Organiser</span>' : ''}<br><span class="tiny muted">Level ${lv.level} ${esc(lv.title)} · ${st.cur}-week streak · ${esc(userSplit(u).name)}</span></span>${isAdmin() && u.id !== dev.meId ? `<button class="btn xs danger" data-act="del-member" data-id="${esc(u.id)}">Remove</button>` : ''}</div>`; }).join('')}</div>
+      <section class="card stack"><div class="sec-title"><h3>Members (${users().length})</h3>${!dev.syncUrl || isAdmin() ? '<button class="btn sm" data-act="add-member">＋ Add member</button>' : ''}</div>
+        <div class="list">${users().map(u => { const lv = levelOf(xpOf(u.id)), st = streakOf(u.id); return `<div class="li">${avatar(u)}<span class="grow"><b>${esc(u.name)}</b>${set.organiser === u.id ? ' <span class="chip">Organiser</span>' : ''}<br><span class="tiny muted">Level ${lv.level} ${esc(lv.title)} · ${st.cur}-week streak · ${esc(userSplit(u).name)}</span></span>${isAdmin() && dev.syncUrl ? `<button class="btn xs ghost" data-act="reset-pin" data-id="${esc(u.id)}">Reset PIN</button>` : ''}${isAdmin() && u.id !== dev.meId ? `<button class="btn xs danger" data-act="del-member" data-id="${esc(u.id)}">Remove</button>` : ''}</div>`; }).join('')}</div>
         <p class="tiny muted">New friends can join from their own phone: open the app, enter the Web App URL and club passcode, then "I'm new". There's no limit on members.</p>
         <button class="btn sm ghost" data-act="recap">Monthly recap</button></section>
     </div>
@@ -2590,7 +2844,7 @@ function renderAnalysis(v) {
     const day = sessionsOf(uidv).filter(s => s.date === d), sets = sum(day.map(s => sessionStats(s).sets)), cm = sum(day.map(s => sessionStats(s).cmin));
     const off = dailyOf(uidv, d)?.status;
     const lvl = sets >= 20 ? 4 : sets >= 12 ? 3 : sets > 0 ? 2 : day.length ? 1 : 0;
-    return { lvl, mark: off === 'sick' || off === 'travel', tip: day.length ? `${day.map(s => s.name).join(' + ')} · ${sets} sets${cm ? ` · ${fmtNum(cm)} min cardio` : ''}` : off === 'sick' ? 'Sick day' : off === 'travel' ? 'Travel day' : 'Rest' };
+    return { lvl, mark: ['sick', 'travel', 'rough'].includes(off), tip: day.length ? `${day.map(s => s.name).join(' + ')} · ${sets} sets${cm ? ` · ${fmtNum(cm)} min cardio` : ''}` : off === 'sick' ? 'Sick day' : off === 'travel' ? 'Travel day' : off === 'rough' ? (self ? 'Rough day' : 'Day off') : 'Rest' };
   });
   const nW = Math.max(1, weeks.length), musc = {};
   ss.forEach(s => Object.entries(sessionStats(s).musc).forEach(([m, n]) => { if (m !== 'cardio') musc[m] = (musc[m] || 0) + n; }));
@@ -2656,6 +2910,7 @@ function renderAnalysis(v) {
       ${chartCard('Habits', 'Share of days each week you hit your own target.', lineChart({ series: habitSeries, yFmt: v2 => v2 + '%', yLab: 'Habit hit rate' }))}
       ${kcalPts.length ? chartCard('Calories', 'Average logged calories per day, by week.', lineChart({ series: [{ name: 'Calories', color: 'var(--ink)', pts: kcalPts }], yFmt: v2 => fmtNum(v2), yLab: 'Calories' })) : ''}
       ${chartCard('Sleep vs how sessions felt', 'Each dot is a session. Dashed line: overall trend.', scatterChart({ series: [{ name: '', color: 'var(--ink)', pts: sleepFeel }], xLab: 'Sleep (h)', yLab: 'Feel (1–5)', height: 230 }))}
+      ${cycleAnalysis(uidv)}
       ${chartCard('Best time to train', bestB ? `Your sessions feel best in the ${bestB.label.split(' (')[0].toLowerCase()} (${fmtNum(bestB.v, 1)}/5 over ${bestB.n} sessions).` : 'Needs 3+ rated sessions in a time slot.', barChart({ bars: buckets.map(b => ({ label: b.label.split(' (')[0], v: b.v, tip: b.tip })), yFmt: v2 => fmtNum(v2, 1) }))}
     </div>
     <section class="card"><div class="sec-title"><h3>Personal record wall</h3><span class="small muted">${wall.length} exercises</span></div>
@@ -2787,6 +3042,7 @@ function renderMe(v) {
     <section class="card stack"><div class="sec-title"><h3>Trophy case</h3><span class="chip solid">${Object.keys(got).length} / ${BADGES.length}</span></div>
       <div class="badges">${BADGES.map(b => got[b.id] ? `<div class="badge on"><span class="ico">${b.ico}</span><b>${esc(b.name)}</b><p>${esc(b.desc)}</p><span class="when">${esc(fmtLong(got[b.id]))}</span></div>`
         : `<div class="badge"><span class="ico">${b.ico}</span><b>${esc(b.name)}</b><p>${esc(b.desc)}</p></div>`).join('')}</div></section>
+    ${cyclePrivateSettings()}
     ${dataSyncHtml()}
   </div>`;
 }
@@ -2803,6 +3059,7 @@ function dataSyncHtml() {
       ${syncFields()}
       <label class="fld">Organiser passcode — only on the organiser's phone<input type="password" id="adminSecret" value="${esc(dev.adminSecret)}" autocomplete="off"></label>
       <p class="small">${!dev.syncUrl ? '<span class="chip">Not connected</span> This phone keeps everything locally and acts as the organiser.' : dev.isAdmin ? '<span class="chip solid">Organiser</span> This phone can delete and erase. Members can only add and edit their own data.' : '<span class="chip">Member</span> You can log, edit your own entries, react and join challenges. Deleting is organiser-only, and the sheet enforces it.'}</p>
+      ${dev.syncUrl && me() ? `<div class="row"><span class="small">${dev.pin ? '🔒 Your profile is protected by a PIN.' : '🔓 No PIN on this phone yet.'}</span><button class="btn xs ghost" data-act="${dev.pin ? 'change-pin' : 'set-pin'}">${dev.pin ? 'Change PIN' : 'Set PIN'}</button></div>` : ''}
       <label class="check"><input type="checkbox" id="autoSync" ${dev.autoSync ? 'checked' : ''}>Sync automatically (a few seconds after each change and about once a minute)</label>
       <div class="row"><button class="btn primary" data-act="sync-now">Sync now</button></div>
       <p class="small muted" id="syncStatus">${esc(syncStatusText())}</p>
@@ -2892,7 +3149,7 @@ function setSyncNote(t) { syncNote = t; const el = $('#syncStatus'); if (el) el.
 async function syncCall(action, extra = {}) {
   const url = (dev.syncUrl || '').trim();
   if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) throw new Error('The Web App URL should start with https://script.google.com/');
-  const res = await fetch(url, { method: 'POST', body: JSON.stringify({ secret: dev.syncSecret, admin: dev.adminSecret || '', action, ...extra }), redirect: 'follow' });
+  const res = await fetch(url, { method: 'POST', body: JSON.stringify({ secret: dev.syncSecret, admin: dev.adminSecret || '', who: dev.meId || '', pin: dev.pin || '', action, ...extra }), redirect: 'follow' });
   if (!res.ok) throw new Error('Server answered ' + res.status);
   const text = await res.text();
   try { return JSON.parse(text); } catch { throw new Error('Unexpected reply — check the deployment gives access to "Anyone"'); }
@@ -2926,6 +3183,7 @@ async function syncNow({ quiet = true, full = false } = {}) {
   try {
     const { changes, tomb } = pendingChanges();
     const r = await syncCall('sync', { since: full ? '' : dev.remoteAt || '', changes, tomb });
+    if (r.pinNeeded || r.badPin) { setSyncNote(r.pinNeeded ? 'Set a PIN to start syncing your profile.' : 'Your PIN wasn\'t accepted — enter it again to sync.'); syncBusy = false; promptPin(r.pinNeeded ? 'new' : 'bad'); return false; }
     if (!r.ok) throw new Error(r.error || 'Sync failed');
     const n = mergeIn(r.changes, r.tomb, r.fix);
     dev.pushedAt = stamp; dev.remoteAt = r.now || dev.remoteAt; dev.lastSync = nowISO();
@@ -2963,6 +3221,57 @@ async function verifyAdmin() {
 function putSettings(patch, silent = false) {
   if (!isAdmin()) { if (!silent) toast('Only the organiser can change this'); return; }
   put('settings', { ...settings(), ...patch, id: 'group' });
+}
+
+/* ---------- 32b. Member PINs ----------
+   When the club is connected to a sheet, each member has a PIN. The sheet checks it on every sync and
+   only accepts records that belong to the member who signed in — so nobody can log or edit as someone else. */
+async function pinDialog(title, body) {
+  modalValidate = () => { if (!/^\d{4,8}$/.test($('#pinIn').value.trim())) { toast('Use 4–8 digits'); return false; } return true; };
+  const r = await openModal(`<h3>${esc(title)}</h3>${body ? `<p class="small muted">${esc(body)}</p>` : ''}
+    <input type="password" inputmode="numeric" id="pinIn" maxlength="8" autocomplete="off" placeholder="••••" style="font-size:1.4rem;letter-spacing:.3em;text-align:center">
+    <div class="acts"><button class="btn ghost" data-modal="cancel">Cancel</button><button class="btn primary" data-modal="ok">Continue</button></div>`, '#pinIn');
+  return r === 'ok' ? $('#pinIn').value.trim() : null;
+}
+/** Become a member on this phone. Connected clubs check the PIN with the sheet first. */
+async function claimAs(id) {
+  const u = U(id); if (!u) return false;
+  if (!dev.syncUrl) { dev.meId = id; persistDev(); toast(`Now using Uplift as ${u.name}`); return true; }
+  const pin = await pinDialog(`Enter ${u.name}'s PIN`, 'If this profile has no PIN yet, the one you type now becomes its PIN.');
+  if (!pin) return false;
+  try {
+    const r = await syncCall('claim', { who: id, pin });
+    if (!r.ok) { toast(r.error || 'PIN not accepted', 4000); return false; }
+    if (dev.draft && dev.draft.uid !== id) dev.draft = null;
+    dev.meId = id; dev.pin = pin; persistDev(); setSyncNote('');
+    toast(r.created ? 'PIN set — keep it safe' : `Welcome back, ${u.name}`);
+    syncNow();
+    return true;
+  } catch (e) {
+    if (/unknown action/i.test(e.message)) toast('Update the Apps Script to the latest version first', 5000); else toast('Could not check the PIN — ' + e.message, 4500);
+    return false;
+  }
+}
+let pinPrompted = false;
+/** Ask for (or to create) the PIN when the sheet says it's missing or wrong. */
+async function promptPin(reason) {
+  if (pinPrompted || !me() || modalResolve) return;
+  pinPrompted = true;
+  const pin = await pinDialog(reason === 'new' ? 'Protect your profile with a PIN' : `Enter your PIN, ${me().name}`,
+    reason === 'new' ? 'Choose 4–8 digits. You\'ll need it if you switch phones; it stops anyone else logging as you.' : 'The club sheet didn\'t accept the PIN saved on this phone.');
+  pinPrompted = false;
+  if (!pin) return;
+  try {
+    const r = await syncCall('claim', { who: dev.meId, pin });
+    if (!r.ok) return toast(r.error || 'PIN not accepted', 4000);
+    dev.pin = pin; persistDev(); toast(r.created ? 'PIN set — keep it safe' : 'PIN accepted'); syncNow();
+  } catch (e) { toast('Could not check the PIN — ' + e.message, 4500); }
+}
+async function changePin() {
+  const old = await pinDialog('Current PIN', ''); if (!old) return;
+  const next = await pinDialog('New PIN', 'Choose 4–8 digits.'); if (!next) return;
+  try { const r = await syncCall('changePin', { who: dev.meId, pin: old, newPin: next }); if (!r.ok) return toast(r.error || 'Could not change the PIN', 4000); dev.pin = next; persistDev(); toast('PIN changed'); }
+  catch (e) { toast('Could not change the PIN — ' + e.message, 4500); }
 }
 
 /* ---------- 33. Backup & export ---------- */
@@ -3018,17 +3327,34 @@ const A = {
     const ok = await syncNow({ quiet: false, full: true });
     if (ok) { render(); if (!users().length) toast('Connected — the club is empty, so set yourself up', 4000); }
   },
-  be: el => { dev.meId = el.dataset.id; persistDev(); ui.tab = 'today'; render(); toast(`Hi ${uname(dev.meId)}!`); },
+  be: async el => { if (await claimAs(el.dataset.id)) { ui.tab = 'today'; render(); } },
   'switch-user': async () => {
     const r = await openModal(`<h3>Who's using this phone?</h3><div class="list">${users().map(u => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer" data-modal="u:${esc(u.id)}">${avatar(u)}<span class="grow">${esc(u.name)}</span>${u.id === dev.meId ? '<span class="chip solid">Current</span>' : ''}</button>`).join('')}</div>
       <div class="acts"><button class="btn ghost" data-modal="new">＋ New member</button><button class="btn ghost" data-modal="cancel">Cancel</button></div>`);
     if (r === 'new') return setupQuiz();
-    if (r && r.startsWith('u:')) { dev.meId = r.slice(2); persistDev(); render(); toast(`Now using Uplift as ${uname(dev.meId)}`); }
+    if (r && r.startsWith('u:') && r.slice(2) !== dev.meId && await claimAs(r.slice(2))) render();
   },
+  'change-pin': () => changePin(),
+  'set-pin': () => promptPin('new'),
+  'reset-pin': async el => { const u = U(el.dataset.id); if (!u || !(await confirmDialog({ title: `Reset ${u.name}'s PIN?`, body: 'Their next PIN entry becomes the new PIN. Use this if they forgot it.', ok: 'Reset' }))) return;
+    try { const r = await syncCall('resetPin', { target: u.id }); toast(r.ok ? `${u.name}'s PIN was reset` : r.error || 'Could not reset', 4000); } catch (e) { toast('Could not reset — ' + e.message, 4000); } },
+  rd: el => {
+    const k = el.dataset.k, v = +el.dataset.v, date = todayISO();
+    if (k === 'cramps') { const p = pv(), l = p.log[date] ||= {}; l.cramps = l.cramps === v ? null : v; savePriv(); }
+    else { const d = dailyOf(dev.meId, date) || {}; setDaily(date, { [k]: +d[k] === v ? null : v }); }
+    render();
+  },
+  lighten: () => { const d = dev.draft; if (!d) return; d.light = true; d.ex.forEach(en => { if (en.sets.length > 2) en.sets.pop(); }); persistDev(); render(); toast('Lighter session: one set fewer, ~10% less weight'); },
+  'cy-flow': el => { const date = ui.logDate || todayISO(), l = pv().log[date] ||= {}; l.flow = +el.dataset.v; savePriv(); render(); },
+  'cy-cramps': el => { const date = ui.logDate || todayISO(), l = pv().log[date] ||= {}, v = +el.dataset.v; l.cramps = l.cramps === v ? null : v; savePriv(); render(); },
+  'cy-sym': el => { const date = ui.logDate || todayISO(), l = pv().log[date] ||= {}, s = new Set(l.sym || []); s.has(el.dataset.v) ? s.delete(el.dataset.v) : s.add(el.dataset.v); l.sym = [...s]; savePriv(); render(); },
+  'cy-start': () => { const l = pv().log[todayISO()] ||= {}; l.flow = Math.max(l.flow || 0, 3); savePriv(); render(); toast('Period logged — update the flow on the Log tab each day'); },
+  'export-private': () => { download(`uplift_private_${todayISO()}.json`, JSON.stringify({ app: 'Uplift', private: true, exported: nowISO(), uid: dev.meId, data: pv() }, null, 1), 'application/json'); toast('Private data exported — keep the file somewhere safe'); },
+  'delete-private': async () => { if (await confirmDialog({ title: 'Delete your private data?', body: 'Your sex setting and all cycle logs on this phone are removed. This cannot be undone.', ok: 'Delete', danger: true })) { delete priv[dev.meId]; savePriv(); render(); toast('Private data deleted'); } },
   'feed-all': () => { ui.feedAll = !ui.feedAll; render(); },
   'coach-all': () => { ui.coachAll = !ui.coachAll; render(); },
   ck: el => { const u = me(), t = { ...defaultTargets(), ...(u.targets || {}) }, k = el.dataset.k, d = dailyOf(u.id, todayISO()) || {}; const hit = num(d[k]) !== null && +d[k] >= t[k]; setDaily(todayISO(), { [k]: hit ? null : t[k] }); render(); },
-  'day-status': el => { const d = dailyOf(dev.meId, todayISO()), s = el.dataset.s; setDaily(todayISO(), { status: d?.status === s ? 'ok' : s }); render(); toast(d?.status === s ? 'Back to a normal day' : s === 'sick' ? 'Get well soon — today is off your target' : 'Safe travels — today is off your target'); },
+  'day-status': el => { const d = dailyOf(dev.meId, todayISO()), s = el.dataset.s; setDaily(todayISO(), { status: d?.status === s ? 'ok' : s }); render(); toast(d?.status === s ? 'Back to a normal day' : s === 'sick' ? 'Get well soon — today is off your target' : s === 'rough' ? 'Rough day — taken off your target. Rest up.' : 'Safe travels — today is off your target'); },
   'map-tip': el => { const r = recoveryOf(dev.meId)[el.dataset.m]; toast(`${MUSCLES[el.dataset.m]}: ${!r || r.hours === null ? 'not trained recently' : recState(r.hours) + ', ' + Math.round(r.hours) + ' h since trained'}`); },
   react: el => { const id = el.dataset.id + '|' + dev.meId, cur = db.reacts[id]; put('reacts', { id, s: el.dataset.id, uid: dev.meId, emo: cur?.emo === el.dataset.e ? '' : el.dataset.e }); render(); },
   recap: () => showRecap(ui.tab === 'analysis' && U(ui.anaUid) ? ui.anaUid : dev.meId),
@@ -3206,6 +3532,10 @@ document.addEventListener('change', e => {
     case 'syncUrl': dev.syncUrl = t.value.trim(); dev.remoteAt = ''; dev.pushedAt = ''; dev.isAdmin = false; persistDev(); setSyncNote(''); if (dev.adminSecret) verifyAdmin(); break;
     case 'syncSecret': dev.syncSecret = t.value; persistDev(); if (dev.adminSecret) verifyAdmin(); break;
     case 'adminSecret': dev.adminSecret = t.value; persistDev(); verifyAdmin(); break;
+    case 'pvSex': { const p = pv(); p.sex = t.value; if (t.value === 'f' && !p.cycleOn) toast('You can turn on cycle tracking below'); savePriv(); render(); break; }
+    case 'pvCycle': { const p = pv(); p.cycleOn = t.checked; savePriv(); render(); toast(t.checked ? 'Cycle tracking on — log your period on the Log tab' : 'Cycle tracking off (your log is kept)'); break; }
+    case 'pvContra': pv().contra = t.value; savePriv(); render(); break;
+    case 'pvLen': pv().typLen = clamp(+t.value || 28, 15, 60); savePriv(); break;
     case 'autoSync': dev.autoSync = t.checked; persistDev(); break;
     case 'importFile': if (t.files[0]) importJsonFile(t.files[0]); t.value = ''; break;
   }
@@ -3219,6 +3549,7 @@ window.addEventListener('hashchange', () => { const h = location.hash.slice(1); 
 
 /* ---------- 36. Boot ---------- */
 loadState();
+loadPriv();
 if (TABS.some(([k]) => k === location.hash.slice(1))) ui.tab = location.hash.slice(1);
 applyTheme();
 render();
