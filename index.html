@@ -633,7 +633,7 @@ const FOODS = FOOD_RAW.trim().split('\n').map(l => { const [id, name, p, k, unit
 /* Fun weight comparisons for monthly totals. */
 const FUN_WEIGHTS = [[150000, 'blue whale', 'blue whales'], [12000, 'city bus', 'city buses'], [6000, 'elephant', 'elephants'], [1500, 'car', 'cars'], [400, 'auto-rickshaw', 'auto-rickshaws'], [200, 'tiger', 'tigers'], [70, 'person', 'people']];
 
-const APP_VERSION = '1.5 · 10 Dec 2026';
+const APP_VERSION = '1.7 · 10 Dec 2026';
 
 /* ---------- 2. Helpers ---------- */
 const $ = (s, root = document) => root.querySelector(s);
@@ -676,6 +676,9 @@ const W = {
   raw: (kg, u, d = 1) => { const v = W.out(kg, u); return v === null ? '' : String(+v.toFixed(d)); },
   step: (u, eq) => (unitOf(u) === 'lb' ? 5 : eq === 'db' ? 2 : 2.5)
 };
+/** Unit for one exercise: each person can set kg or lb per exercise (e.g. machines in lb, dumbbells in kg). */
+const exUnit = (u, e) => (u && db.notes[u.id + '|' + e]?.unit) || unitOf(u);
+const exU = (u, e) => ({ ...(u || {}), unit: exUnit(u, e) });
 const L = {
   lab: u => (unitOf(u) === 'lb' ? 'in' : 'cm'),
   out: (cm, u) => (cm === null || cm === undefined ? null : unitOf(u) === 'lb' ? cm / 2.54 : cm),
@@ -1175,6 +1178,7 @@ function lastEntry(uidv, exId, beforeSid = null) {
 }
 /** Double progression from the PDF: hit the top of the range on every set, then add 2–2.5 kg (5 lb). */
 function progTip(u, exId, repsStr, beforeSid = null) {
+  u = exU(u, exId);
   const last = lastEntry(u.id, exId, beforeSid), x = EX(exId), rr = parseReps(repsStr);
   if (!last) return { text: 'First time: pick a weight you could lift for 2–3 more reps. This sets your baseline.', w: null };
   const sets = (last.entry.sets || []).filter(s => setDone(x, s));
@@ -1331,7 +1335,7 @@ function coachNotes(u) {
   // Progression for next session
   if (next && !doneToday.length) {
     const ups = next.day.items.map(it => ({ it, tip: progTip(u, it.e, it.r) })).filter(x => x.tip.up);
-    if (ups.length) add(70, '⬆️', 'Time to add weight', ups.slice(0, 4).map(x => `${EX(x.it.e).name}: ${W.fmt(x.tip.w, u)}`).join(' · ') + '. You hit the top of the rep range on every set last time.');
+    if (ups.length) add(70, '⬆️', 'Time to add weight', ups.slice(0, 4).map(x => `${EX(x.it.e).name}: ${W.fmt(x.tip.w, exU(u, x.it.e))}`).join(' · ') + '. You hit the top of the rep range on every set last time.');
   }
   // Plateaus
   const pl = plateaus(u.id);
@@ -2311,16 +2315,17 @@ function repeatSession(name) {
 function editSession(id) {
   const s = db.sessions[id], u = me(); if (!s || s.uid !== dev.meId) return;
   dev.draft = { ...JSON.parse(JSON.stringify(s)), unit: u.unit || 'kg', started: null, wuList: s.wuList || s.wu || [], cdList: s.cdList || s.cd || [],
-    ex: (s.ex || []).map(en => ({ e: en.e, r: en.r || '', sets: en.sets.map(st => EX(en.e).tr === 't' ? { t: String(st.t ?? '') } : { w: st.w === null || st.w === undefined || st.w === '' ? '' : W.raw(+st.w, u, 2), r: String(st.r ?? '') }) })),
+    ex: (s.ex || []).map(en => ({ e: en.e, r: en.r || '', sets: en.sets.map(st => EX(en.e).tr === 't' ? { t: String(st.t ?? '') } : { w: st.w === null || st.w === undefined || st.w === '' ? '' : W.raw(+st.w, exU(u, en.e), 2), r: String(st.r ?? '') }) })),
     cardio: (s.cardio || []).map(c => ({ ...c })), dur: s.dur ?? '' };
   persistDev(); ui.tab = 'train'; render(); scrollTo(0, 0);
 }
 function renderLogger(v) {
   const d = dev.draft, u = me(), unit = W.lab(u);
   const exCard = (en, i) => {
-    const x = EX(en.e), tip0 = x.tr !== 'card' ? progTip(u, en.e, en.r, d.id) : null, tip = d.light && x.tr === 'wr' ? lightTip(tip0, u, x) : tip0, note = db.notes[u.id + '|' + en.e];
+    const eu = exU(u, en.e), unit = W.lab(eu);
+    const x = EX(en.e), tip0 = x.tr !== 'card' ? progTip(u, en.e, en.r, d.id) : null, tip = d.light && x.tr === 'wr' ? lightTip(tip0, eu, x) : tip0, note = db.notes[u.id + '|' + en.e];
     const last = lastEntry(u.id, en.e, d.id), lastSets = last ? last.entry.sets : [];
-    const ph = j => { const ls = lastSets[j] || lastSets[lastSets.length - 1] || {}; return { w: tip && tip.w !== null && tip.w !== undefined ? W.raw(tip.w, u) : ls.w ? W.raw(+ls.w, u) : '', r: ls.r ?? '', t: ls.t ?? '' }; };
+    const ph = j => { const ls = lastSets[j] || lastSets[lastSets.length - 1] || {}; return { w: tip && tip.w !== null && tip.w !== undefined ? W.raw(tip.w, eu) : ls.w ? W.raw(+ls.w, eu) : '', r: ls.r ?? '', t: ls.t ?? '' }; };
     const head = x.tr === 't' ? `<div class="set-head t1"><span>Set</span><span>Seconds</span><span></span></div>`
       : `<div class="set-head"><span>Set</span><span>${x.tr === 'bw' ? '+ ' + unit + ' (opt.)' : unit}</span><span>Reps</span><span></span></div>`;
     const rows = en.sets.map((st, j) => { const p = ph(j);
@@ -2331,6 +2336,7 @@ function renderLogger(v) {
         <button class="icon-btn" data-act="ex-note" data-e="${esc(en.e)}" title="Your notes" aria-label="Notes">✎</button><button class="icon-btn" data-act="ex-swap" data-i="${i}" title="Swap exercise" aria-label="Swap">⇄</button><button class="icon-btn" data-act="ex-del" data-i="${i}" title="Remove" aria-label="Remove exercise">✕</button></div></div>
       ${note?.note ? `<div class="small note">📝 ${esc(note.note)}</div>` : ''}
       ${tip ? `<div class="ex-tip">${tip.up ? '⬆️ ' : ''}${esc(tip.text)}</div>` : ''}
+      ${x.tr === 'wr' || x.tr === 'bw' ? `<div class="row" style="gap:8px"><span class="tiny muted">Weights in</span><div class="seg"><button type="button" data-act="ex-unit" data-i="${i}" data-v="kg" aria-pressed="${unit === 'kg'}" style="min-height:32px;padding:0 12px">kg</button><button type="button" data-act="ex-unit" data-i="${i}" data-v="lb" aria-pressed="${unit === 'lb'}" style="min-height:32px;padding:0 12px">lb</button></div></div>` : ''}
       <div class="sets">${head}${rows}</div>
       <div class="row"><button class="btn xs ghost" data-act="set-add" data-i="${i}">＋ Set</button>${x.tr === 'wr' ? '<span class="tiny muted">Blank weight uses the grey number.</span>' : ''}</div></div>`;
   };
@@ -2377,13 +2383,13 @@ function draftInput(t) {
 async function saveDraft() {
   const d = dev.draft, u = me(); if (!d) return;
   const ex = d.ex.map(en => {
-    const x = EX(en.e), tip0 = x.tr === 'wr' ? progTip(u, en.e, en.r, d.id) : null, tip = d.light ? lightTip(tip0, u, x) : tip0, last = lastEntry(u.id, en.e, d.id);
+    const eu = exU(u, en.e), x = EX(en.e), tip0 = x.tr === 'wr' ? progTip(u, en.e, en.r, d.id) : null, tip = d.light ? lightTip(tip0, eu, x) : tip0, last = lastEntry(u.id, en.e, d.id);
     const sets = en.sets.map((st, j) => {
       if (x.tr === 't') return num(st.t) ? { t: +st.t } : null;
       if (!num(st.r)) return null;
       let w = num(st.w);
       if (w === null && x.tr === 'wr') { const ls = last?.entry.sets[j] || last?.entry.sets[last.entry.sets.length - 1]; w = tip?.w ?? (ls?.w ? +ls.w : null); return { w: w === null ? 0 : +(+w).toFixed(3), r: +st.r }; }
-      return { w: w === null ? (x.tr === 'bw' ? 0 : 0) : +W.in(w, u).toFixed(3), r: +st.r };
+      return { w: w === null ? 0 : +W.in(w, eu).toFixed(3), r: +st.r };
     }).filter(Boolean);
     return { e: en.e, r: en.r || '', sets };
   }).filter(en => en.sets.length);
@@ -2448,11 +2454,12 @@ async function noteDialog(e) {
   const r = await openModal(`<h3>${esc(EX(e).name)}</h3><label class="fld">Your setup notes (seat height, grip, cues…)<textarea id="nNote" maxlength="300">${esc(n.note || '')}</textarea></label>
     <label class="fld">Your favourite form video (optional YouTube link)<input type="url" id="nVid" value="${esc(n.video || '')}" placeholder="https://youtube.com/…"></label>
     <p class="tiny muted">Without a link, ▶ opens a YouTube search for proper form.</p>
+    ${['wr', 'bw'].includes(EX(e).tr) ? `<label class="fld">Weights for this exercise<select id="nUnit"><option value=""${!n.unit ? ' selected' : ''}>Same as my profile (${W.lab(me())})</option><option value="kg"${n.unit === 'kg' ? ' selected' : ''}>Kilograms (kg)</option><option value="lb"${n.unit === 'lb' ? ' selected' : ''}>Pounds (lb)</option></select></label>` : ''}
     <div class="acts"><button class="btn ghost" data-modal="cancel">Cancel</button><button class="btn primary" data-modal="ok">Save</button></div>`, '#nNote');
   if (r !== 'ok') return;
   const video = $('#nVid').value.trim();
   if (video && !/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(video)) return toast('Use a youtube.com or youtu.be link');
-  put('notes', { id: key, uid: dev.meId, e, note: $('#nNote').value.trim(), video });
+  put('notes', { ...n, id: key, uid: dev.meId, e, note: $('#nNote').value.trim(), video, unit: $('#nUnit') ? $('#nUnit').value : (n.unit || '') });
   render(); toast('Notes saved');
 }
 async function swapDialog(i) {
@@ -2472,7 +2479,7 @@ function renderLog(v) {
   const foods = [...FOODS, ...Object.values(db.foods).filter(f => f.owner === u.id || f.shared)];
   const ch = Object.values(db.challenges).find(c => c.week === mondayOf(date) && c.type === 'checkin');
   const lvl = (k, label) => `<div class="fld">${label}<div class="pills">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="pill" data-act="dl-lvl" data-k="${k}" data-v="${n}" aria-pressed="${+d[k] === n}">${n}</button>`).join('')}</div></div>`;
-  const meas = Object.values(db.meas).filter(m => m.uid === u.id).sort((a, b) => b.date.localeCompare(a.date));
+  const meas = Object.values(db.meas).filter(m => m.uid === u.id && hasMeas(m)).sort((a, b) => b.date.localeCompare(a.date));
   const lastM = meas[0] || {};
   const recent = Array.from({ length: 14 }, (_, i) => addDays(todayISO(), -i)).map(x => dailyOf(u.id, x) || { date: x });
   v.innerHTML = `<div class="stack">
@@ -2503,7 +2510,7 @@ function renderLog(v) {
         <label class="fld">Date<input type="date" id="m_date" value="${todayISO()}" max="${todayISO()}"></label></div>
       <div><button class="btn sm primary" data-act="meas-save">Save measurements</button></div>
       ${meas.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th>${Object.entries(BODY_METRICS).filter(([k]) => k !== 'wt').map(([, l]) => `<th class="r">${l}</th>`).join('')}${isAdmin() ? '<th></th>' : ''}</tr></thead><tbody>
-        ${meas.slice(0, 8).map(m => `<tr><td>${esc(fmtShort(m.date))}</td>${Object.keys(BODY_METRICS).filter(k => k !== 'wt').map(k => `<td class="r">${m[k] ? L.raw(+m[k], u) : '—'}</td>`).join('')}${isAdmin() ? `<td><button class="btn xs danger" data-act="del-rec" data-c="meas" data-id="${esc(m.id)}">Delete</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}
+        ${meas.slice(0, 8).map(m => `<tr><td>${esc(fmtShort(m.date))}</td>${Object.keys(BODY_METRICS).filter(k => k !== 'wt').map(k => `<td class="r">${m[k] ? L.raw(+m[k], u) : '—'}</td>`).join('')}${isAdmin() ? `<td><button class="btn xs danger" data-act="clear-meas" data-id="${esc(m.id)}">Delete</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}
     </section>
     <section class="card"><h3>Last 14 days</h3><div class="table-wrap"><table><thead><tr><th>Day</th><th class="r">Weight</th><th class="r">Steps</th><th class="r">Protein</th><th class="r">kcal</th><th class="r">Water</th><th class="r">Sleep</th><th>Status</th></tr></thead><tbody>
       ${recent.map(r => `<tr><td><button class="link" data-act="log-goto" data-d="${r.date}">${esc(fmtDate(r.date))}</button></td><td class="r">${num(r.wt) !== null ? W.raw(+r.wt, u) : '—'}</td><td class="r ${num(r.steps) >= t.steps ? 'good' : ''}">${fmtNum(r.steps)}</td><td class="r ${num(r.prot) >= t.prot ? 'good' : ''}">${fmtNum(r.prot)}</td><td class="r">${fmtNum(r.kcal)}</td><td class="r">${fmtNum(r.water, 1)}</td><td class="r">${fmtNum(r.sleep, 1)}</td><td>${r.status === 'sick' ? '🤒' : r.status === 'travel' ? '🧳' : r.status === 'rough' ? '🫠' : ''}</td></tr>`).join('')}</tbody></table></div>
@@ -2765,6 +2772,7 @@ function autoGoalTitle(g, u) {
 
 /* ---------- 26. Club: league, stakes, group goals, challenge, feed, members ---------- */
 function renderClub(v) {
+  if (ui.manageUid && U(ui.manageUid) && isAdmin()) return renderManage(v);
   const thisWk = mondayOf(todayISO()), wk = ui.clubWk || thisWk, lg = league(wk), set = settings(), lastWk = addDays(thisWk, -7);
   const lastLg = league(lastWk).filter(x => sessionsOf(x.u.id).some(s => s.date <= addDays(lastWk, 6)));
   const month = monthOf(todayISO()), gg = Object.values(db.groupGoals).find(g => g.month === month);
@@ -2806,7 +2814,7 @@ function renderClub(v) {
     <div class="cols">
       <section class="card"><h3>Activity</h3>${feedHtml(ui.feedAll ? 80 : 12)}<button class="link small" style="margin-top:8px" data-act="feed-all">${ui.feedAll ? 'Show less' : 'Show more'}</button></section>
       <section class="card stack"><div class="sec-title"><h3>Members (${users().length})</h3>${!dev.syncUrl || isAdmin() ? '<button class="btn sm" data-act="add-member">＋ Add member</button>' : ''}</div>
-        <div class="list">${users().map(u => { const lv = levelOf(xpOf(u.id)), st = streakOf(u.id); return `<div class="li">${avatar(u)}<span class="grow"><b>${esc(u.name)}</b>${set.organiser === u.id ? ' <span class="chip">Organiser</span>' : ''}<br><span class="tiny muted">Level ${lv.level} ${esc(lv.title)} · ${st.cur}-week streak · ${esc(userSplit(u).name)}</span></span>${isAdmin() && dev.syncUrl ? `<button class="btn xs ghost" data-act="reset-pin" data-id="${esc(u.id)}">Reset PIN</button>` : ''}${isAdmin() && u.id !== dev.meId ? `<button class="btn xs danger" data-act="del-member" data-id="${esc(u.id)}">Remove</button>` : ''}</div>`; }).join('')}</div>
+        <div class="list">${users().map(u => { const lv = levelOf(xpOf(u.id)), st = streakOf(u.id); return `<div class="li">${avatar(u)}<span class="grow"><b>${esc(u.name)}</b>${set.organiser === u.id ? ' <span class="chip">Organiser</span>' : ''}<br><span class="tiny muted">Level ${lv.level} ${esc(lv.title)} · ${st.cur}-week streak · ${esc(userSplit(u).name)}</span></span>${isAdmin() ? `<button class="btn xs" data-act="manage" data-id="${esc(u.id)}">Manage</button>` : ''}</div>`; }).join('')}</div>
         <p class="tiny muted">New friends can join from their own phone: open the app, enter the Web App URL and club passcode, then "I'm new". There's no limit on members.</p>
         <button class="btn sm ghost" data-act="recap">Monthly recap</button></section>
     </div>
@@ -2824,6 +2832,34 @@ function stakesLedger() {
     out.push({ wk, uid: loser.u.id, paid: !!set.paid?.[wk + '|' + loser.u.id] });
   }
   return out.reverse();
+}
+
+/* ---------- 26b. Organiser: manage a member's data ---------- */
+const hasDailyData = d => ['wt', 'steps', 'prot', 'kcal', 'water', 'sleep', 'energy', 'sore'].some(k => num(d[k]) !== null) || (d.status && d.status !== 'ok') || (d.foods || []).length;
+const hasMeas = m => Object.keys(BODY_METRICS).filter(k => k !== 'wt').some(k => num(m[k]) !== null);
+function renderManage(v) {
+  const u = U(ui.manageUid), viewer = me(), all = ui.manageAll;
+  const ss = [...sessionsOf(u.id)].reverse(), dd = [...dailiesOf(u.id)].reverse().filter(hasDailyData);
+  const mm = Object.values(db.meas).filter(m => m.uid === u.id && hasMeas(m)).sort((a, b) => b.date.localeCompare(a.date));
+  const gg = Object.values(db.goals).filter(g => g.uid === u.id);
+  const lim = a => (all ? a : a.slice(0, 15));
+  const more = (a, what) => a.length > 15 && !all ? `<button class="link small" data-act="manage-all">Show all ${a.length} ${what}</button>` : '';
+  const dSum = d => [d.status && d.status !== 'ok' ? { sick: '🤒 sick', travel: '🧳 travel', rough: 'day off' }[d.status] : '', num(d.wt) !== null ? W.fmt(+d.wt, viewer) : '', num(d.steps) !== null ? fmtNum(d.steps) + ' steps' : '',
+    num(d.prot) !== null ? fmtNum(d.prot) + ' g protein' : '', num(d.kcal) !== null ? fmtNum(d.kcal) + ' kcal' : '', num(d.sleep) !== null ? fmtNum(d.sleep, 1) + ' h sleep' : '', num(d.water) !== null ? fmtNum(d.water, 1) + ' L' : ''].filter(Boolean).join(' · ');
+  v.innerHTML = `<div class="stack">
+    <div><button class="btn sm ghost" data-act="manage-close">‹ Back to Club</button></div>
+    <section class="card stack"><div class="row">${avatar(u, 'lg')}<div class="grow"><h2>Manage ${esc(u.name)}</h2><p class="small muted">Organiser only. Deletions sync to every phone. Private cycle data isn't here — it never leaves their phone.</p></div></div>
+      <div class="row"><input type="text" id="mgName" value="${esc(u.name)}" maxlength="30" style="flex:1;min-width:160px"><button class="btn sm" data-act="admin-rename">Rename</button></div>
+      <div class="row">${dev.syncUrl ? `<button class="btn sm ghost" data-act="reset-pin" data-id="${esc(u.id)}">Reset PIN</button>` : ''}${u.id !== dev.meId ? `<button class="btn sm danger" data-act="del-member" data-id="${esc(u.id)}">Remove member</button>` : ''}</div></section>
+    <section class="card"><div class="sec-title"><h3>Sessions (${ss.length})</h3></div>
+      ${ss.length ? `<div class="list">${lim(ss).map(s => { const st = sessionStats(s); return `<div class="li"><span class="grow"><b>${esc(s.name)}</b> <span class="small muted">${esc(fmtDate(s.date))}${s.time ? ' · ' + esc(s.time) : ''}</span><br><span class="tiny muted">${st.sets ? plural(st.sets, 'set') : ''}${st.cmin ? ' · ' + fmtNum(st.cmin) + ' min cardio' : ''}${s.kind === 'mobility' ? (s.cd || []).length + ' stretches' : ''}</span></span><button class="btn xs danger" data-act="del-session" data-id="${esc(s.id)}">Delete</button></div>`; }).join('')}</div>${more(ss, 'sessions')}` : '<p class="small muted">No sessions.</p>'}</section>
+    <section class="card"><div class="sec-title"><h3>Daily logs (${dd.length})</h3></div>
+      ${dd.length ? `<div class="list">${lim(dd).map(d => `<div class="li"><span class="grow"><b>${esc(fmtDate(d.date))}</b><br><span class="tiny muted">${esc(dSum(d)) || 'Only an energy or soreness rating'}</span></span><button class="btn xs danger" data-act="clear-daily" data-id="${esc(d.id)}">Clear</button></div>`).join('')}</div>${more(dd, 'days')}` : '<p class="small muted">No daily logs.</p>'}</section>
+    <section class="card"><div class="sec-title"><h3>Measurements (${mm.length})</h3></div>
+      ${mm.length ? `<div class="list">${mm.map(m => `<div class="li"><span class="grow"><b>${esc(fmtDate(m.date))}</b><br><span class="tiny muted">${Object.entries(BODY_METRICS).filter(([k]) => k !== 'wt' && num(m[k]) !== null).map(([k, l]) => `${l} ${L.raw(+m[k], viewer)} ${L.lab(viewer)}`).join(' · ')}</span></span><button class="btn xs danger" data-act="clear-meas" data-id="${esc(m.id)}">Delete</button></div>`).join('')}</div>` : '<p class="small muted">No measurements.</p>'}</section>
+    <section class="card"><div class="sec-title"><h3>Goals (${gg.length})</h3></div>
+      ${gg.length ? `<div class="list">${gg.map(g => `<div class="li"><span class="grow"><b>${esc(goalTitle(g))}</b><br><span class="tiny muted">${g.h}-month · ${esc(g.status)}</span></span><button class="btn xs danger" data-act="del-rec" data-c="goals" data-id="${esc(g.id)}">Delete</button></div>`).join('')}</div>` : '<p class="small muted">No goals.</p>'}</section>
+  </div>`;
 }
 
 /* ---------- 27. Analysis ---------- */
@@ -2856,8 +2892,8 @@ function renderAnalysis(v) {
   // charts
   const exH = ui.anaEx ? hist[ui.anaEx].filter(h => h.date >= from) : [];
   const prSids = new Set(prsOf(uidv).list.filter(p => p.e === ui.anaEx).map(p => p.sid));
-  const exX = EX(ui.anaEx), exConv = v2 => exX.tr === 'wr' ? W.out(v2, viewer) : v2;
-  const liftChart = exH.length ? lineChart({ series: [{ name: exX.name, color: 'var(--ink)', pts: exH.map(h => ({ x: h.date, y: +exConv(h.metric).toFixed(1), big: prSids.has(h.sid), tip: (h.entry.sets || []).map(s => exX.tr === 't' ? s.t + ' s' : (s.w ? W.raw(+s.w, viewer) + '×' : '') + s.r).join(', ') + (prSids.has(h.sid) ? ' · record' : '') })) }],
+  const exX = EX(ui.anaEx), exV = exU(viewer, ui.anaEx), exConv = v2 => exX.tr === 'wr' ? W.out(v2, exV) : v2;
+  const liftChart = exH.length ? lineChart({ series: [{ name: exX.name, color: 'var(--ink)', pts: exH.map(h => ({ x: h.date, y: +exConv(h.metric).toFixed(1), big: prSids.has(h.sid), tip: (h.entry.sets || []).map(s => exX.tr === 't' ? s.t + ' s' : (s.w ? W.raw(+s.w, exV) + '×' : '') + s.r).join(', ') + (prSids.has(h.sid) ? ' · record' : '') })) }],
     yFmt: v2 => fmtNum(v2, 1), yLab: exX.name }) : emptyChart('Log this exercise a few times to see a trend.');
   const siPts = weeks.map(w => { const x = strengthIndex(uidv, addDays(w, 6) > today ? today : addDays(w, 6)); return x === null ? null : { x: w, y: +(x * 100).toFixed(1) }; }).filter(Boolean);
   const sessBars = weeks.map(w => { const s = weekSummary(uidv, w); return { label: fmtShort(w), v: s.done, tip: `Week of ${fmtShort(w)}: ${s.done} of ${s.effT} sessions${s.off ? ` (${s.off} days off)` : ''}` }; });
@@ -2917,7 +2953,7 @@ function renderAnalysis(v) {
       ${vol ? `<p class="small">${esc(funTotal(vol, viewer))}</p>` : ''}
     </section>
     <div class="cols">
-      ${chartCard('Strength trend', exX.tr === 'wr' ? `Estimated 1-rep max per session (${W.lab(viewer)}). Big dots are records.` : 'Best set per session. Big dots are records.',
+      ${chartCard('Strength trend', exX.tr === 'wr' ? `Estimated 1-rep max per session (${W.lab(exV)}). Big dots are records.` : 'Best set per session. Big dots are records.',
         `<select id="anaEx" style="margin-bottom:8px">${exList.map(e => `<option value="${e}"${e === ui.anaEx ? ' selected' : ''}>${esc(EX(e).name)} (${hist[e].length})</option>`).join('')}</select>${liftChart}`)}
       ${chartCard('Strength index', 'Average % change across your lifts vs the first time you did each one. This is what the league and Compare use.', lineChart({ series: [{ name: 'Strength', color: 'var(--ink)', pts: siPts }], yFmt: v2 => v2.toFixed(0) + '%', zero: true, yLab: 'Strength index' }))}
       ${chartCard('Sessions per week', 'Dashed line: weekly target.', barChart({ bars: sessBars, ref: { y: t.sessions, label: 'Target ' + t.sessions } }))}
@@ -2937,7 +2973,7 @@ function renderAnalysis(v) {
     </div>
     <section class="card"><div class="sec-title"><h3>Personal record wall</h3><span class="small muted">${wall.length} exercises</span></div>
       ${wall.length ? `<div class="table-wrap"><table><thead><tr><th>Exercise</th><th class="r">Best</th><th>Set</th><th class="r">vs first time</th><th class="r">Sessions</th><th>Date</th></tr></thead><tbody>
-        ${wall.map(r => { const bs = r.best.entry.sets.reduce((a, s) => (exMetricSet(r.e, s) > exMetricSet(r.e, a) ? s : a), r.best.entry.sets[0]); return `<tr><td>${esc(EX(r.e).name)}</td><td class="r">${esc(metricLabel(r.e, r.best.metric, viewer).replace(' est. 1-rep max', ''))}</td><td class="small muted">${EX(r.e).tr === 't' ? bs.t + ' s' : (bs.w ? W.fmt(+bs.w, viewer) + ' × ' : '') + bs.r}</td><td class="r ${r.best.metric > r.base ? 'good' : ''}">${pct(r.best.metric / r.base - 1)}</td><td class="r">${r.n}</td><td>${esc(fmtShort(r.best.date))}</td></tr>`; }).join('')}</tbody></table></div>`
+        ${wall.map(r => { const bs = r.best.entry.sets.reduce((a, s) => (exMetricSet(r.e, s) > exMetricSet(r.e, a) ? s : a), r.best.entry.sets[0]); return `<tr><td>${esc(EX(r.e).name)}</td><td class="r">${esc(metricLabel(r.e, r.best.metric, exU(viewer, r.e)).replace(' est. 1-rep max', ''))}</td><td class="small muted">${EX(r.e).tr === 't' ? bs.t + ' s' : (bs.w ? W.fmt(+bs.w, exU(viewer, r.e)) + ' × ' : '') + bs.r}</td><td class="r ${r.best.metric > r.base ? 'good' : ''}">${pct(r.best.metric / r.base - 1)}</td><td class="r">${r.n}</td><td>${esc(fmtShort(r.best.date))}</td></tr>`; }).join('')}</tbody></table></div>`
       : '<p class="small muted">Records appear after you\'ve done an exercise twice.</p>'}</section>
     <div><button class="btn" data-act="recap">Monthly recap</button></div>
   </div>`;
@@ -2947,7 +2983,7 @@ function exMetricSet(e, s) { const x = EX(e); return x.tr === 'wr' ? e1rm(+s.w |
 /* ---------- 28. Compare ---------- */
 const CMP = {
   strength: { label: 'Strength index', fair: true, unit: '%', f: (u, w, end) => { const x = strengthIndex(u.id, end); return x === null ? null : x * 100; } },
-  lift: { label: 'One lift', ex: true, f: (u, w, end, norm, viewer) => { const h = (exHistory(u.id)[ui.cmp.ex] || []).filter(x => x.date <= end); if (!h.length) return null; const best = Math.max(...h.map(x => x.metric)); return norm ? (best / h[0].metric - 1) * 100 : EX(ui.cmp.ex).tr === 'wr' ? W.out(best, viewer) : best; } },
+  lift: { label: 'One lift', ex: true, f: (u, w, end, norm, viewer) => { const h = (exHistory(u.id)[ui.cmp.ex] || []).filter(x => x.date <= end); if (!h.length) return null; const best = Math.max(...h.map(x => x.metric)); return norm ? (best / h[0].metric - 1) * 100 : EX(ui.cmp.ex).tr === 'wr' ? W.out(best, exU(viewer, ui.cmp.ex)) : best; } },
   sessions: { label: 'Sessions per week', f: (u, w, end, norm) => { const s = weekSummary(u.id, w); return norm ? (s.effT ? Math.min(150, 100 * s.done / s.effT) : null) : s.done; }, normLab: '% of own target' },
   cardio: { label: 'Cardio minutes per week', f: (u, w, end, norm) => { const s = weekSummary(u.id, w); return norm ? (s.effCardio ? 100 * s.cmin / s.effCardio : null) : s.cmin; }, normLab: '% of own target' },
   steps: { label: 'Average daily steps', f: (u, w, end, norm) => { const v = weekDays(w).map(d => num(dailyOf(u.id, d)?.steps)).filter(x => x !== null); if (!v.length) return null; return norm ? 100 * avg(v) / ({ ...defaultTargets(), ...(u.targets || {}) }).steps : avg(v); }, normLab: '% of own target' },
@@ -3401,6 +3437,35 @@ const A = {
   'set-add': el => { const en = dev.draft.ex[+el.dataset.i], last = en.sets[en.sets.length - 1]; en.sets.push(EX(en.e).tr === 't' ? { t: '' } : { w: last?.w ?? '', r: '' }); persistDev(); render(); },
   'set-del': el => { dev.draft.ex[+el.dataset.i].sets.splice(+el.dataset.j, 1); persistDev(); render(); },
   'ex-add': async () => { const id = await pickExercise(); if (id) { const x = EX(id); if (x.tr === 'card') dev.draft.cardio.push({ e: id, min: '', speed: '', incline: '', hr: '', dist: '' }); else dev.draft.ex.push(draftEx(id, 3, x.tr === 't' ? '30-45s' : '8-12')); persistDev(); render(); } },
+  'ex-unit': el => {
+    const u = me(), en = dev.draft.ex[+el.dataset.i], from = exU(u, en.e), key = u.id + '|' + en.e, n = db.notes[key] || {};
+    if (exUnit(u, en.e) === el.dataset.v) return;
+    put('notes', { ...n, id: key, uid: u.id, e: en.e, unit: el.dataset.v });
+    const to = exU(u, en.e);
+    en.sets.forEach(st => { if (num(st.w) !== null) st.w = W.raw(W.in(+st.w, from), to); });
+    persistDev(); render(); toast(`${EX(en.e).name}: weights in ${el.dataset.v} from now on`);
+  },
+  manage: el => { ui.manageUid = el.dataset.id; ui.manageAll = false; render(); scrollTo(0, 0); },
+  'manage-close': () => { ui.manageUid = null; render(); },
+  'manage-all': () => { ui.manageAll = true; render(); },
+  'admin-rename': () => {
+    const u = U(ui.manageUid), name = ($('#mgName')?.value || '').trim();
+    if (!u || !isAdmin()) return; if (!name) return toast('Enter a name');
+    if (users().some(x => x.id !== u.id && x.name.toLowerCase() === name.toLowerCase())) return toast('That name is taken');
+    put('users', { ...db.users[u.id], name }); render(); toast(`Renamed to ${name}`);
+  },
+  /* Daily logs and measurements are cleared rather than deleted, so that day can be logged again later. */
+  'clear-daily': async el => {
+    const d = db.daily[el.dataset.id]; if (!d || !isAdmin()) return;
+    if (!(await confirmDialog({ title: `Clear ${uname(d.uid)}'s log for ${fmtDate(d.date)}?`, body: 'Weight, steps, food, sleep and day status for that day are removed for everyone. Sessions are not affected.', ok: 'Clear', danger: true }))) return;
+    put('daily', { id: d.id, uid: d.uid, date: d.date, status: 'ok' }); render(); toast('Day cleared');
+  },
+  'clear-meas': async el => {
+    const m = db.meas[el.dataset.id]; if (!m) return;
+    if (m.uid !== dev.meId && !isAdmin()) return toast('Only the organiser can delete this');
+    if (!(await confirmDialog({ title: 'Delete these measurements?', body: `${uname(m.uid)} · ${fmtDate(m.date)}`, ok: 'Delete', danger: true }))) return;
+    put('meas', { id: m.id, uid: m.uid, date: m.date }); render(); toast('Measurements deleted');
+  },
   'ex-add-id': el => { dev.draft.ex.push(draftEx(el.dataset.e, 3, '12-15')); persistDev(); render(); },
   'ex-del': el => { dev.draft.ex.splice(+el.dataset.i, 1); persistDev(); render(); },
   'ex-swap': el => swapDialog(+el.dataset.i),
@@ -3488,7 +3553,7 @@ const A = {
     const type = $('#chT').value;
     put('challenges', { id: ch?.id || uid('c'), week: wk, type, n: clamp(+$('#chN').value || 5, 1, 14), title: $('#chTitle').value.trim() || CHALLENGE_TYPES[type].label.replace('N', $('#chN').value), text: $('#chText').value.trim() }); render();
   },
-  'del-member': async el => { const u = U(el.dataset.id); if (u && await confirmDialog({ title: `Remove ${u.name}?`, body: 'They disappear from the club, league and charts. Their past sessions stay in the sheet as a record.', ok: 'Remove', danger: true })) { removeRec('users', u.id); render(); } },
+  'del-member': async el => { const u = U(el.dataset.id); if (u && await confirmDialog({ title: `Remove ${u.name}?`, body: 'They disappear from the club, league and charts. Their past sessions stay in the sheet as a record.', ok: 'Remove', danger: true })) { removeRec('users', u.id); ui.manageUid = null; render(); } },
   'ana-user': el => { ui.anaUid = el.dataset.v; render(); },
   'ana-range': el => { ui.anaRange = +el.dataset.v; render(); },
   'cmp-mode': el => { ui.cmp.mode = el.dataset.v; render(); },
