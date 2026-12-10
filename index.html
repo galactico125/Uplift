@@ -633,7 +633,7 @@ const FOODS = FOOD_RAW.trim().split('\n').map(l => { const [id, name, p, k, unit
 /* Fun weight comparisons for monthly totals. */
 const FUN_WEIGHTS = [[150000, 'blue whale', 'blue whales'], [12000, 'city bus', 'city buses'], [6000, 'elephant', 'elephants'], [1500, 'car', 'cars'], [400, 'auto-rickshaw', 'auto-rickshaws'], [200, 'tiger', 'tigers'], [70, 'person', 'people']];
 
-const APP_VERSION = '1.4 · 6 Dec 2026';
+const APP_VERSION = '1.5 · 10 Dec 2026';
 
 /* ---------- 2. Helpers ---------- */
 const $ = (s, root = document) => root.querySelector(s);
@@ -2005,6 +2005,7 @@ function render() {
   if (renderAgain) { renderAgain = false; render(); }
 }
 function renderNow() {
+  syncDraftOwner();
   if (me()) ensureWeekLock();
   renderChrome();
   const v = $('#view');
@@ -2264,6 +2265,24 @@ function sessionCard(s, showUser = false) {
 const FELT = ['😫', '😕', '😐', '🙂', '💪'];
 
 /* Draft session (kept on this phone until saved) */
+/** Each person on this phone keeps their own unfinished session. A session that belongs to someone else is
+    parked (and restored when they come back) instead of blocking whoever is using the phone now. */
+function syncDraftOwner() {
+  let changed = false;
+  dev.drafts ||= {};
+  if (dev.draft && dev.draft.uid !== dev.meId) { if (U(dev.draft.uid)) dev.drafts[dev.draft.uid] = dev.draft; dev.draft = null; changed = true; }
+  if (!dev.draft && dev.meId && dev.drafts[dev.meId]) { dev.draft = dev.drafts[dev.meId]; delete dev.drafts[dev.meId]; changed = true; }
+  for (const id of Object.keys(dev.drafts)) if (!U(id)) { delete dev.drafts[id]; changed = true; }
+  if (changed) persistDev();
+}
+/** True (and shows the session) when this person already has one in progress. */
+function hasOpenSession() {
+  syncDraftOwner();
+  if (!dev.draft) return false;
+  ui.tab = 'train'; setHash('train'); render(); scrollTo(0, 0);
+  toast('You have a session in progress — save it or tap Discard first', 3500);
+  return true;
+}
 function newDraft(base) {
   const u = me();
   dev.draft = { id: null, uid: u.id, unit: u.unit || 'kg', date: todayISO(), time: timeNow(), started: Date.now(), kind: 'lift', name: 'Session', splitId: null, dayIdx: null,
@@ -2328,6 +2347,7 @@ function renderLogger(v) {
     <section class="card stack"><div class="row spread"><div class="grow"><p class="k">${d.id ? 'Editing session' : 'Logging'}</p><input type="text" id="dName" value="${esc(d.name)}" style="font:600 1.3rem var(--display);border:0;background:none;padding:0;min-height:36px"></div>
       <button class="btn sm ghost" data-act="draft-discard">Discard</button></div>
       <div class="grid2"><label class="fld">Date<input type="date" id="dDate" value="${esc(d.date)}" max="${todayISO()}"></label><label class="fld">Start time<input type="time" id="dTime" value="${esc(d.time)}"></label></div>
+      ${d.started && Date.now() - d.started > 6 * 36e5 ? `<p class="small note">⏳ This session was started ${Date.now() - d.started > 864e5 ? Math.round((Date.now() - d.started) / 864e5) + ' day(s)' : Math.round((Date.now() - d.started) / 36e5) + ' hours'} ago. Save it if you did it, or tap Discard to start fresh.</p>` : ''}
       ${d.note ? `<p class="small note">${esc(d.note)}</p>` : ''}
       ${(d.skipped || []).length ? `<p class="small note">🩼 Skipped for your injury flag: ${d.skipped.map(e => esc(EX(e).name)).join(', ')}</p>` : ''}
     </section>
@@ -3369,12 +3389,12 @@ const A = {
   'map-tip': el => { const r = recoveryOf(dev.meId)[el.dataset.m]; toast(`${MUSCLES[el.dataset.m]}: ${!r || r.hours === null ? 'not trained recently' : recState(r.hours) + ', ' + Math.round(r.hours) + ' h since trained'}`); },
   react: el => { const id = el.dataset.id + '|' + dev.meId, cur = db.reacts[id]; put('reacts', { id, s: el.dataset.id, uid: dev.meId, emo: cur?.emo === el.dataset.e ? '' : el.dataset.e }); render(); },
   recap: () => showRecap(ui.tab === 'analysis' && U(ui.anaUid) ? ui.anaUid : dev.meId),
-  'start-day': el => { if (dev.draft) return toast('Finish or discard the session you started first'); startDay(+el.dataset.idx || 0); },
-  repeat: el => { if (dev.draft) return toast('Finish or discard the session you started first'); repeatSession(el.dataset.name); },
-  'start-free': () => { if (dev.draft) return toast('Finish or discard the session you started first'); newDraft({ kind: 'lift', name: 'Freestyle', wuList: ['tread_warm', 'arm_circles', 'leg_swings', 'ramp'], cdList: ['child_lat', 'doorway_chest', 'ham_stretch', 'hip_flexor', 'box_breath'] }); },
-  'start-cardio': () => { if (dev.draft) return toast('Finish or discard the session you started first'); newDraft({ kind: 'cardio', name: 'Cardio', cardio: [{ e: 'incline_walk', min: '', speed: '', incline: '', hr: '', dist: '' }], wuList: [], cdList: ['cool_walk', 'calf_wall', 'ham_stretch', 'hip_flexor', 'box_breath'] }); },
-  'start-mobility': () => { if (dev.draft) return toast('Finish or discard the session you started first'); newDraft({ kind: 'mobility', name: 'Stretching', cdList: STRETCHES.filter(s => s.id !== 'cool_walk').map(s => s.id) }); },
-  'edit-session': el => { if (dev.draft) return toast('Finish or discard the session you started first'); editSession(el.dataset.id); },
+  'start-day': el => { if (hasOpenSession()) return; startDay(+el.dataset.idx || 0); },
+  repeat: el => { if (hasOpenSession()) return; repeatSession(el.dataset.name); },
+  'start-free': () => { if (hasOpenSession()) return; newDraft({ kind: 'lift', name: 'Freestyle', wuList: ['tread_warm', 'arm_circles', 'leg_swings', 'ramp'], cdList: ['child_lat', 'doorway_chest', 'ham_stretch', 'hip_flexor', 'box_breath'] }); },
+  'start-cardio': () => { if (hasOpenSession()) return; newDraft({ kind: 'cardio', name: 'Cardio', cardio: [{ e: 'incline_walk', min: '', speed: '', incline: '', hr: '', dist: '' }], wuList: [], cdList: ['cool_walk', 'calf_wall', 'ham_stretch', 'hip_flexor', 'box_breath'] }); },
+  'start-mobility': () => { if (hasOpenSession()) return; newDraft({ kind: 'mobility', name: 'Stretching', cdList: STRETCHES.filter(s => s.id !== 'cool_walk').map(s => s.id) }); },
+  'edit-session': el => { if (hasOpenSession()) return; editSession(el.dataset.id); },
   'del-session': async el => { const s = db.sessions[el.dataset.id]; if (!s) return; if (await confirmDialog({ title: 'Delete this session?', body: `${uname(s.uid)} · ${s.name} · ${fmtDate(s.date)}. Records and points are recalculated without it.`, ok: 'Delete', danger: true })) { removeRec('sessions', s.id); render(); toast('Session deleted'); } },
   'draft-discard': async () => { if (await confirmDialog({ title: 'Discard this session?', body: 'Nothing you entered will be saved.', ok: 'Discard', danger: true })) { dev.draft = null; persistDev(); render(); } },
   'draft-save': () => saveDraft(),
