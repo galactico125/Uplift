@@ -312,6 +312,17 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:4px;color:var(--muted);font
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .barlbl{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}.barlbl b{font-size:1rem}
+/* 2.1 */
+.meal h4{margin:0}
+.meal{display:flex;flex-direction:column;gap:8px}
+.fast-big{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid var(--line);border-radius:14px}
+.fast-big b{font:500 1.6rem/1.2 var(--display)}
+.fast-big span{color:var(--muted);font-size:.9rem}
+.pill-pair{display:inline-flex;align-items:center;gap:2px}
+.timeline .li{padding:6px 0}
+.recomp>div{min-width:0}
+.month-card p{margin:0}
+tr.muted td{color:var(--muted)}
 
 </style>
 </head>
@@ -616,10 +627,10 @@ const WALK_STAGES = [
 ];
 
 /* ---------- Cardio: which fields each machine shows, and calorie values ---------- */
-const CARDIO_FIELD_LABEL = { min: 'Minutes', speed: 'Speed km/h', incline: 'Incline %', level: 'Resistance level', watts: 'Watts (optional)', hr: 'Avg heart rate', dist: 'Distance km', intensity: 'Intensity' };
+const CARDIO_FIELD_LABEL = { min: 'Minutes', speed: 'Speed km/h', incline: 'Incline %', level: 'Resistance level', rk: 'Resistance', watts: 'Watts (optional)', hr: 'Avg heart rate', dist: 'Distance km', intensity: 'Intensity' };
 const CARDIO_FIELDS = {
   incline_walk: ['min', 'speed', 'incline', 'hr', 'dist'], treadmill_run: ['min', 'speed', 'incline', 'hr', 'dist'], outdoor_run: ['min', 'speed', 'hr', 'dist'],
-  cycle: ['min', 'level', 'watts', 'hr', 'dist'], outdoor_cycle: ['min', 'speed', 'hr', 'dist'], elliptical: ['min', 'level', 'hr', 'dist'],
+  cycle: ['min', 'level', 'watts', 'hr', 'dist'], outdoor_cycle: ['min', 'speed', 'hr', 'dist'], elliptical: ['min', 'rk', 'intensity', 'hr', 'dist'],
   rower: ['min', 'level', 'dist', 'hr'], stair: ['min', 'level', 'hr'], swim: ['min', 'dist', 'intensity', 'hr'], jump_rope: ['min', 'intensity', 'hr'],
   hiit: ['min', 'intensity', 'hr'], sport: ['min', 'intensity', 'hr'], _custom: ['min', 'level', 'intensity', 'hr', 'dist']
 };
@@ -628,71 +639,82 @@ const INTENSITY = ['light', 'moderate', 'hard'];
 const MET = { elliptical: [4, 5, 7], cycle: [4, 6, 8.5], outdoor_cycle: [4, 6.8, 9], rower: [4.8, 7, 9], stair: [4, 6.5, 9], swim: [5.8, 7, 9.8], jump_rope: [8, 10, 12],
   hiit: [6, 8, 10], sport: [4, 6, 8], incline_walk: [4, 5, 6.5], treadmill_run: [8, 9.8, 11.5], outdoor_run: [7, 9, 11], _custom: [3.5, 5, 7] };
 
-/* Protein quick-add presets — rough values per serving; anyone can add their own. id|name|protein g|kcal|serving */
+/* Food presets — rough values per serving; anyone can add their own. */
 const FOOD_RAW = `
-paneer|Paneer|18|265|100 g
-eggs|Whole egg|6|70|1 egg
-egg_white|Egg white|3.6|17|1 white
-dal|Dal|9|170|1 katori (cooked)
-chana|Chana / rajma|9|180|1 katori (cooked)
-chicken|Chicken breast|31|165|100 g cooked
-fish|Fish|22|120|100 g cooked
-curd|Curd|5|90|1 katori
-greek_yogurt|Greek yogurt|10|60|100 g
-soya|Soya chunks|26|170|50 g dry
-tofu|Tofu|10|90|100 g
-whey|Whey protein|24|120|1 scoop
-milk|Milk|8|150|1 glass (250 ml)
-sprouts|Sprouts|7|100|1 katori
-peanut_butter|Peanut butter|7|190|2 tbsp
-roti|Roti|3|100|1 roti
-paratha|Plain paratha|4|200|1 paratha
-aloo_paratha|Aloo paratha|6|300|1 paratha
-rice|Rice (cooked)|4|195|1 katori
-brown_rice|Brown rice (cooked)|4.5|180|1 katori
-idli|Idli|2|40|1 idli
-dosa|Plain dosa|4|170|1 dosa
-masala_dosa|Masala dosa|6|350|1 dosa
-sambar|Sambar|5|130|1 katori
-poha|Poha|5|250|1 plate
-upma|Upma|6|250|1 plate
-oats|Oats with milk|10|280|1 bowl
-bread|Bread|3|80|1 slice
-sabzi|Mixed veg sabzi|3|120|1 katori
-palak_paneer|Palak paneer|12|250|1 katori
-dal_makhani|Dal makhani|9|280|1 katori
-khichdi|Khichdi|9|280|1 bowl
-curd_rice|Curd rice|6|250|1 bowl
-chicken_curry|Chicken curry|25|260|1 katori
-tandoori_chicken|Tandoori chicken|40|300|2 pieces
-chicken_biryani|Chicken biryani|22|550|1 plate
-veg_biryani|Veg biryani|10|450|1 plate
-fish_curry|Fish curry|20|220|1 katori
-mutton_curry|Mutton curry|22|320|1 katori
-egg_bhurji|Egg bhurji|13|220|2 eggs
-omelette|Omelette|12|180|2 eggs
-paneer_tikka|Paneer tikka|24|330|6 pieces
-sprouts_chaat|Sprouts chaat|9|150|1 bowl
-dhokla|Dhokla|6|160|4 pieces
-pav_bhaji|Pav bhaji|9|450|1 plate
-vada_pav|Vada pav|5|300|1 piece
-samosa|Samosa|4|260|1 piece
-chaas|Chaas / buttermilk|3|40|1 glass
-lassi|Sweet lassi|6|220|1 glass
-chai|Chai with sugar|2|90|1 cup
-coffee_black|Black coffee|0|2|1 cup
-banana|Banana|1|105|1 banana
-apple|Apple|0.5|95|1 apple
-peanuts|Peanuts|7|170|1 handful (30 g)
-almonds|Almonds|2.5|70|10 almonds
-protein_bar|Protein bar|20|200|1 bar
+paneer|Paneer|18|265|100 g|3.5|20|v
+eggs|Whole egg|6|70|1 egg|0.5|5|e
+egg_white|Egg white|3.6|17|1 white|0.2|0.1|e
+dal|Dal|9|170|1 katori (cooked)|25|3|vg
+chana|Chana / rajma|9|180|1 katori (cooked)|28|3|vg
+chicken|Chicken breast|31|165|100 g cooked|0|3.6|n
+fish|Fish|22|120|100 g cooked|0|3|n
+curd|Curd|5|90|1 katori|6|5|v
+greek_yogurt|Greek yogurt|10|60|100 g|3.6|0.4|v
+soya|Soya chunks|26|170|50 g dry|16|0.5|vg
+tofu|Tofu|10|90|100 g|2|5|vg
+whey|Whey protein|24|120|1 scoop|3|1.5|v
+milk|Milk|8|150|1 glass (250 ml)|12|8|v
+sprouts|Sprouts|7|100|1 katori|15|0.5|vg
+peanut_butter|Peanut butter|7|190|2 tbsp|7|16|vg
+roti|Roti|3|100|1 roti|18|1.5|vg
+paratha|Plain paratha|4|200|1 paratha|28|8|v
+aloo_paratha|Aloo paratha|6|300|1 paratha|40|12|v
+rice|Rice (cooked)|4|195|1 katori|43|0.4|vg
+brown_rice|Brown rice (cooked)|4.5|180|1 katori|37|1.5|vg
+idli|Idli|2|40|1 idli|8|0.2|vg
+dosa|Plain dosa|4|170|1 dosa|27|5|vg
+masala_dosa|Masala dosa|6|350|1 dosa|48|14|vg
+sambar|Sambar|5|130|1 katori|18|4|vg
+poha|Poha|5|250|1 plate|42|7|vg
+upma|Upma|6|250|1 plate|38|8|vg
+oats|Oats with milk|10|280|1 bowl|40|7|v
+bread|Bread|3|80|1 slice|14|1|vg
+sabzi|Mixed veg sabzi|3|120|1 katori|12|7|vg
+palak_paneer|Palak paneer|12|250|1 katori|8|18|v
+dal_makhani|Dal makhani|9|280|1 katori|25|15|v
+khichdi|Khichdi|9|280|1 bowl|45|6|v
+curd_rice|Curd rice|6|250|1 bowl|40|6|v
+chicken_curry|Chicken curry|25|260|1 katori|6|15|n
+tandoori_chicken|Tandoori chicken|40|300|2 pieces|4|13|n
+chicken_biryani|Chicken biryani|22|550|1 plate|70|18|n
+veg_biryani|Veg biryani|10|450|1 plate|65|15|v
+fish_curry|Fish curry|20|220|1 katori|5|13|n
+mutton_curry|Mutton curry|22|320|1 katori|6|23|n
+egg_bhurji|Egg bhurji|13|220|2 eggs|4|16|e
+omelette|Omelette|12|180|2 eggs|1.5|13|e
+paneer_tikka|Paneer tikka|24|330|6 pieces|8|22|v
+sprouts_chaat|Sprouts chaat|9|150|1 bowl|24|2|vg
+dhokla|Dhokla|6|160|4 pieces|26|4|v
+pav_bhaji|Pav bhaji|9|450|1 plate|60|18|v
+vada_pav|Vada pav|5|300|1 piece|40|12|vg
+samosa|Samosa|4|260|1 piece|30|14|vg
+chaas|Chaas / buttermilk|3|40|1 glass|4|1.5|v
+lassi|Sweet lassi|6|220|1 glass|35|6|v
+chai|Chai with sugar|2|90|1 cup|14|3|v
+coffee_black|Black coffee|0|2|1 cup|0.3|0|vg
+banana|Banana|1|105|1 banana|27|0.4|vg
+apple|Apple|0.5|95|1 apple|25|0.3|vg
+peanuts|Peanuts|7|170|1 handful (30 g)|5|14|vg
+almonds|Almonds|2.5|70|10 almonds|2.5|6|vg
+protein_bar|Protein bar|20|200|1 bar|20|7|v
+moong_chilla|Moong dal chilla|12|220|2 chillas|28|6|vg
+rajma_chawal|Rajma chawal|14|450|1 plate|75|8|vg
+chole_bhature|Chole bhature|14|650|1 plate|80|30|vg
+veg_momos|Veg momos|8|300|6 pieces|45|8|vg
+chicken_momos|Chicken momos|16|320|6 pieces|38|9|n
+shawarma|Chicken shawarma roll|25|450|1 roll|40|20|n
+maggi|Instant noodles|7|350|1 pack|50|13|vg
+pizza_slice|Pizza|10|280|1 slice|33|11|v
+gulab_jamun|Gulab jamun|2|150|1 piece|22|6|v
+sweet_corn|Sweet corn cup|4|130|1 cup|28|2|vg
 `;
-const FOODS = FOOD_RAW.trim().split('\n').map(l => { const [id, name, p, k, unit] = l.split('|'); return { id, name, p: +p, k: +k, unit, builtin: true }; });
+/* id|name|protein g|kcal|serving|carbs g|fat g|type (vg vegan, v vegetarian, e has egg, n meat/fish) — rough averages per serving. */
+const FOODS = FOOD_RAW.trim().split('\n').map(l => { const [id, name, p, k, unit, c, f, t] = l.split('|'); return { id, name, p: +p, k: +k, unit, c: +c, f: +f, t, builtin: true }; });
 
 /* Fun weight comparisons for monthly totals. */
 const FUN_WEIGHTS = [[150000, 'blue whale', 'blue whales'], [12000, 'city bus', 'city buses'], [6000, 'elephant', 'elephants'], [1500, 'car', 'cars'], [400, 'auto-rickshaw', 'auto-rickshaws'], [200, 'tiger', 'tigers'], [70, 'person', 'people']];
 
-const APP_VERSION = '2.0 · 12 Dec 2026';
+const APP_VERSION = '2.1 · 13 Dec 2026';
 
 /* ---------- 2. Helpers ---------- */
 const $ = (s, root = document) => root.querySelector(s);
@@ -889,7 +911,7 @@ function sessionsOf(uid) {
 const allSessions = () => memo('allsess', () => Object.values(db.sessions).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))));
 const dailyOf = (uid, date) => db.daily[uid + '|' + date] || null;
 function dailiesOf(uid) { return memo('daily:' + uid, () => Object.values(db.daily).filter(d => d.uid === uid).sort((a, b) => a.date.localeCompare(b.date))); }
-const offDay = (uid, date) => { const d = dailyOf(uid, date); return !!d && (d.status === 'sick' || d.status === 'travel' || d.status === 'rough'); };
+const offDay = (uid, date) => { const d = dailyOf(uid, date); return (!!d && (d.status === 'sick' || d.status === 'travel' || d.status === 'rough')) || !!onBreak(uid, date); };
 
 /** Exercise history for a user: [{date, sessionId, metric, entry}] oldest first. */
 function exHistory(uid) {
@@ -969,8 +991,11 @@ function weekSummary(uidv, wk) {
     const sess = sessionsOf(uidv).filter(s => s.date >= wk && s.date <= days[6]);
     const counted = sess.filter(countsAsSession);
     const cmin = sum(sess.map(s => sessionStats(s).cmin));
-    const effT = Math.max(0, Math.round(t.sessions * (7 - off) / 7));
-    const effCardio = Math.round((t.cardio || 0) * (7 - off) / 7);
+    let effT = Math.max(0, Math.round(t.sessions * (7 - off) / 7));
+    let effCardio = Math.round((t.cardio || 0) * (7 - off) / 7);
+    // comeback mode: half targets in the 2 weeks after a break of 2+ weeks
+    const comeback = days.some(d => !offDay(uidv, d) && comebackOf(uidv, d));
+    if (comeback) { effT = effT ? Math.max(1, Math.ceil(effT / 2)) : 0; effCardio = Math.round(effCardio / 2); }
     let stepDays = 0, protDays = 0, sleepDays = 0, waterDays = 0, logged = 0;
     for (const d of past) {
       if (offDay(uidv, d)) continue;
@@ -994,11 +1019,11 @@ function weekSummary(uidv, wk) {
     const total = sum(Object.values(pts));
     const isPast = days[6] < today;
     return { wk, t, off, effT, done: counted.length, sessions: sess, cmin, effCardio, stepDays, protDays, sleepDays, waterDays, logged, active, prs, pts, total,
-      hit: counted.length >= effT && effT > 0, paused: off >= 5, isPast, daysLeft: days.filter(d => d >= today).length };
+      hit: counted.length >= effT && effT > 0, paused: off >= 5, comeback, isPast, daysLeft: days.filter(d => d >= today).length };
   });
 }
 function league(wk) {
-  return users().map(u => ({ u, s: weekSummary(u.id, wk) })).sort((a, b) => b.s.total - a.s.total || a.u.name.localeCompare(b.u.name));
+  return users().map(u => ({ u, s: weekSummary(u.id, wk) })).sort((a, b) => (a.s.paused - b.s.paused) || b.s.total - a.s.total || a.u.name.localeCompare(b.u.name));
 }
 /** Weekly streak with freezes: one freeze earned per 4 weeks hit (max 2), used up automatically on a missed week. */
 function streakOf(uidv) {
@@ -1389,7 +1414,8 @@ function coachNotes(u) {
   const t = { ...defaultTargets(), ...(u.targets || {}) };
 
   // Sick / comeback
-  if (todayRec?.status === 'sick') add(100, '🤒', 'Rest day — you\'re marked sick', 'It won\'t count against your week or your streak. Sleep, fluids, and a short walk only if you feel up to it.');
+  if (onBreak(u.id, today)) { /* break note comes from breakNotes() */ }
+  else if (todayRec?.status === 'sick') add(100, '🤒', 'Rest day — you\'re marked sick', 'It won\'t count against your week or your streak. Sleep, fluids, and a short walk only if you feel up to it.');
   else if (todayRec?.status === 'travel') add(100, '🧳', 'Travel day', 'It\'s taken off your weekly target. If you get a chance: 20 minutes of bodyweight squats, push-ups and a walk keeps the habit alive.');
   else if (todayRec?.status === 'rough') add(100, '🫠', 'Rough day — taken off your target', 'Rest, or do something gentle: a walk, stretching or an easy incline walk. Friends only see "day off".');
   else {
@@ -1487,6 +1513,7 @@ function coachNotes(u) {
   const lastM = Object.values(db.meas).filter(m => m.uid === u.id && hasMeas(m)).map(m => m.date).sort().pop();
   if ((lastM && dayDiff(lastM, today) >= 28) || (!lastM && u.created && dayDiff(u.created.slice(0, 10), today) >= 14)) add(26, '📏', lastM ? `Last measured ${dayDiff(lastM, today)} days ago` : 'Take your first measurements', 'Waist, chest, arms, thighs and hips every 3–4 weeks show changes the scale misses — especially when you\'re building muscle while losing fat.', { act: 'go-log', label: 'Measure now' });
   dietTips(u).forEach(n => notes.push(n));
+  breakNotes(u).forEach(n => notes.push(n));
   // Private cycle tips (computed on this phone only)
   cycleTips(u).forEach(n => notes.push(n));
   if (!notes.length) add(10, '👋', 'Nothing urgent', 'Log a session or your day and the coach will have more to say.');
@@ -1735,12 +1762,37 @@ function sessionKcal(s) {
   if (!kcal) return null;
   return { mid: kcal, lo: Math.max(10, round10(kcal * 0.85)), hi: round10(kcal * 1.1) };
 }
+/** The most recent logged piece of cardio of one type (skipping the session being edited). */
+function lastCardio(uidv, e, skipId) {
+  const ss = sessionsOf(uidv).filter(s => s.id !== skipId && (s.cardio || []).some(c => c.e === e)).sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+  if (!ss.length) return null;
+  return { ...ss[0].cardio.filter(c => c.e === e).slice(-1)[0], date: ss[0].date };
+}
+/** One-line description of a cardio entry, e.g. "25 min · 12 kg · 140 bpm". */
+function cardioTxt(c, u) {
+  const p = [`${fmtNum(+c.min || 0)} min`];
+  if (c.speed != null) p.push(`${c.speed} km/h`);
+  if (c.incline != null) p.push(`${c.incline}% incline`);
+  if (c.rkg != null) p.push(W.fmt(c.rkg, exU(u, c.e)));
+  if (c.level != null) p.push(`level ${c.level}`);
+  if (c.watts != null) p.push(`${c.watts} W`);
+  if (c.intensity) p.push(c.intensity);
+  if (c.hr != null) p.push(`${c.hr} bpm`);
+  if (c.dist != null) p.push(`${c.dist} km`);
+  return p.join(' · ');
+}
 const kcalVisible = u => !!u && (u.id === dev.meId || (u.share || {}).wt !== 'hide');
 const kcalLabel = k => (k ? `≈ ${fmtNum(k.lo)}–${fmtNum(k.hi)} kcal` : '');
 
 /* ---------- 42. Diet: style, fasting window, calorie target ---------- */
 const IF_PLANS = { '12:12': { h: 12, label: '12:12 — easy start' }, '14:10': { h: 10, label: '14:10' }, '16:8': { h: 8, label: '16:8 — the most popular' }, '18:6': { h: 6, label: '18:6 — advanced' }, custom: { h: 8, label: 'Custom window' } };
-const dietOf = u => ({ style: 'none', plan: '16:8', start: '12:00', hours: 8, ...((u && u.diet) || {}) });
+const dietOf = u => {
+  const d = { style: 'none', plan: '16:8', start: '12:00', hours: 8, macro: 'balanced', pref: 'any', ...((u && u.diet) || {}) };
+  if (d.fast === undefined) d.fast = d.style === 'if';
+  if (!d.goal) d.goal = ({ fat: 'cut', recomp: 'cut', muscle: 'bulk', strength: 'bulk' })[u?.goal] || 'maintain';
+  d.style = d.fast ? 'if' : 'none';
+  return d;
+};
 const hm = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
 const fromHm = mins => { const m = ((mins % 1440) + 1440) % 1440; return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
 const durTxt = mins => (mins >= 60 ? `${Math.floor(mins / 60)} h ${pad(Math.round(mins % 60))} m` : `${Math.round(mins)} m`);
@@ -1775,7 +1827,7 @@ function calorieSuggestion(u) {
   const bmr = 10 * kg + 6.25 * cm - 5 * age + sexAdj, t = { ...defaultTargets(), ...(u.targets || {}) };
   const act = (t.sessions >= 6 ? 1.725 : t.sessions >= 4 ? 1.55 : 1.375) + (t.steps >= 10000 ? 0.05 : 0);
   const tdee = bmr * act;
-  const adj = { fat: -Math.min(600, tdee * 0.2), recomp: -tdee * 0.1, muscle: Math.min(300, tdee * 0.08), strength: tdee * 0.05, fitness: 0 }[u.goal || 'fitness'] || 0;
+  const dg = dietOf(u).goal, adj = dg === 'cut' ? -Math.min(600, tdee * 0.2) : dg === 'bulk' ? Math.min(300, tdee * 0.08) : 0;
   const floor = Math.max(bmr, p.sex === 'm' ? 1500 : 1200);
   const target = Math.max(floor, tdee + adj);
   return { bmr: Math.round(bmr), tdee: Math.round(tdee), target: Math.round(target / 50) * 50, floorHit: tdee + adj < floor };
@@ -1796,89 +1848,35 @@ function dietTips(u) {
 }
 
 /* ---------- 43. Food search (recent, favourites, all) ---------- */
-function allFoods(u = me()) { return [...FOODS, ...Object.values(db.foods).filter(f => f.owner === u.id || f.shared)]; }
+function allFoods(u = me()) { return [...FOODS, ...Object.values(db.foods).filter(f => !f.meal && !f.gone && (f.owner === u.id || f.shared))]; }
 function recentFoods(u = me()) {
   const seen = new Map();
   for (let i = 0; i < 21; i++) for (const f of [...(dailyOf(u.id, addDays(todayISO(), -i))?.foods || [])].reverse()) if (f.id && !seen.has(f.id)) seen.set(f.id, f);
   return [...seen.keys()].map(id => allFoods(u).find(f => f.id === id)).filter(Boolean);
 }
-async function foodPicker(date) {
-  const u = me(); let q = '', tab = recentFoods(u).length ? 'recent' : 'all';
+async function foodPicker(date, slot = null) {
+  const u = me(), pref = dietOf(u).pref; let q = '', tab = recentFoods(u).length ? 'recent' : 'all', every = false;
   const draw = () => {
-    const fav = new Set(u.favFoods || []), base = tab === 'recent' ? recentFoods(u) : tab === 'fav' ? allFoods(u).filter(f => fav.has(f.id)) : allFoods(u);
+    const fav = new Set(u.favFoods || []), base = tab === 'recent' ? recentFoods(u) : tab === 'fav' ? allFoods(u).filter(f => fav.has(f.id)) : allFoods(u).filter(f => every || prefOk(f, pref));
     const list = base.filter(f => f.name.toLowerCase().includes(q.toLowerCase())).slice(0, 80);
     $('#foodTabs').innerHTML = [['recent', 'Recent'], ['fav', '★ Favourites'], ['all', 'All foods']].map(([k, l]) => `<button type="button" class="pill" data-ft="${k}" aria-pressed="${tab === k}">${l}</button>`).join('');
     $('#foodList').innerHTML = list.map(f => `<div class="li"><button type="button" class="icon-btn" data-ffav="${esc(f.id)}" aria-label="Favourite" style="width:34px;height:34px">${fav.has(f.id) ? '★' : '☆'}</button>
-      <span class="grow"><b>${esc(f.name)}</b><br><span class="tiny muted">${esc(f.unit)} · ${fmtNum(f.p, 1)} g protein · ${fmtNum(f.k)} kcal</span></span>
+      <span class="grow"><b>${esc(f.name)}</b><br><span class="tiny muted">${esc(f.unit)} · ${fmtNum(f.p, 1)} g protein · ${fmtNum(f.k)} kcal${num(f.c) !== null ? ` · ${fmtNum(f.c)} g carbs · ${fmtNum(f.f)} g fat` : ''}</span></span>
       <span class="row" style="gap:4px;flex-wrap:nowrap">${[0.5, 1, 2].map(m => `<button type="button" class="btn xs ${m === 1 ? 'primary' : 'ghost'}" data-modal="add:${esc(f.id)}:${m}">${m === 0.5 ? '½' : m === 1 ? '＋1' : '×2'}</button>`).join('')}</span></div>`).join('')
       || `<p class="small muted">${tab === 'fav' ? 'Tap ☆ on any food to make it a favourite.' : tab === 'recent' ? 'Foods you add show up here.' : 'No match — add it as a custom food.'}</p>`;
+    $('#foodPref').innerHTML = tab === 'all' && pref !== 'any' && pref !== 'nonveg' ? `Showing ${esc(DIET_PREFS[pref].toLowerCase())} foods · <button type="button" class="link" data-fall="1">${every ? 'only ' + esc(DIET_PREFS[pref].toLowerCase()) : 'show everything'}</button>` : '';
   };
-  pickerHook = { input: e => { q = e.target.value; draw(); }, foodTab: k => { tab = k; draw(); },
+  pickerHook = { input: e => { q = e.target.value; draw(); }, foodTab: k => { tab = k; draw(); }, every: () => { every = !every; draw(); },
     fav: id => { const cur = me(), s = new Set(cur.favFoods || []); s.has(id) ? s.delete(id) : s.add(id); put('users', { ...cur, favFoods: [...s] }); Object.assign(u, db.users[u.id]); draw(); } };
-  const p = openModal(`<h3>Add food</h3><input type="search" id="pickQ" placeholder="Search foods…" autocomplete="off"><div class="pills" id="foodTabs"></div>
+  const p = openModal(`<h3>Add food${slot ? ' · ' + esc(MEALS.find(x => x[0] === slot)[1]) : ''}</h3><input type="search" id="pickQ" placeholder="Search foods…" autocomplete="off"><div class="pills" id="foodTabs"></div><p class="tiny muted" id="foodPref"></p>
     <div class="list" id="foodList" style="max-height:52vh;overflow:auto"></div><p class="tiny muted">Values are rough averages per serving — good enough for tracking trends.</p>
     <div class="acts"><button class="btn ghost" data-modal="custom">＋ Custom food</button><button class="btn ghost" data-modal="cancel">Done</button></div>`, '#pickQ');
   draw();
   const r = await p; pickerHook = null;
-  if (r === 'custom') return A['food-new']();
-  if (r && r.startsWith('add:')) { const [, id, m] = r.split(':'); addFood(date, id, +m); return foodPicker(date); }
+  if (r === 'custom') return A['food-new']({ dataset: { m: slot || '', date } });
+  if (r && r.startsWith('add:')) { const [, id, m] = r.split(':'); addFood(date, id, +m, slot); return foodPicker(date, slot); }
   render();
 }
-function addFood(date, id, mult = 1) {
-  const f = allFoods().find(x => x.id === id); if (!f) return;
-  const d = dailyOf(dev.meId, date) || {}, t = date === todayISO() ? timeNow() : null;
-  const p = +(f.p * mult).toFixed(1), k = Math.round(f.k * mult);
-  setDaily(date, { foods: [...(d.foods || []), { id: f.id, name: f.name, unit: (mult !== 1 ? mult + ' × ' : '') + f.unit, p, k, ...(t ? { t } : {}) }],
-    prot: +((num(d.prot) || 0) + p).toFixed(1), kcal: Math.round((num(d.kcal) || 0) + k) });
-  toast(`+${p} g protein · ${f.name}`);
-}
-async function dietDialog() {
-  const u = me(), d = dietOf(u), p = pv(u.id);
-  let style = d.style, plan = d.plan;
-  const draw = () => {
-    const sug = calorieSuggestion({ ...u, diet: { ...d, style } });
-    $('#modalCard').innerHTML = `<h3>Diet plan</h3>
-      <div class="quiz-opts">${[['none', 'No specific plan', 'Just track protein and calories if you want'], ['target', 'Calorie target', 'A daily calorie number to aim for'], ['if', 'Intermittent fasting', 'Eat within a daily time window']].map(([k, t, s]) => `<button type="button" class="quiz-opt" data-dstyle="${k}" aria-pressed="${style === k}"><b>${t}</b><span>${s}</span></button>`).join('')}</div>
-      ${style === 'if' ? `<div class="grid2"><label class="fld">Plan<select id="dPlan">${Object.entries(IF_PLANS).map(([k, x]) => `<option value="${k}"${plan === k ? ' selected' : ''}>${x.label}</option>`).join('')}</select></label>
-        <label class="fld">Eating window starts<input type="time" id="dStart" value="${esc(d.start)}"></label>
-        ${plan === 'custom' ? `<label class="fld">Window length (hours)<input type="number" id="dHours" value="${esc(d.hours)}" min="4" max="14"></label>` : ''}</div>
-        <p class="small note">Fasting works by making it easier to eat less — trials find it about as effective as regular calorie cutting, and lifting keeps your muscle as long as protein stays high. <b>Not recommended</b> if you're under 18, pregnant or breastfeeding, have diabetes on medication, or have a history of eating disorders — check with a doctor first.</p>` : ''}
-      <h4 style="margin-top:4px">Calorie target</h4>
-      <div class="grid2"><label class="fld">Age 🔒<input type="number" id="dAge" value="${esc(p.age ?? '')}" min="16" max="90"></label><label class="fld">Height (cm) 🔒<input type="number" id="dHeight" value="${esc(p.height ?? '')}" min="120" max="230"></label></div>
-      ${sug.missing ? `<p class="small muted">To suggest a target I need your ${esc(sug.missing.join(', '))}. Age and height stay on this phone.</p>`
-        : `<p class="small">Estimated maintenance: <b>${fmtNum(sug.tdee)} kcal</b>/day. For your goal: <b>${fmtNum(sug.target)} kcal</b>/day${sug.floorHit ? ' (kept at a safe minimum)' : ''}.</p>`}
-      <label class="fld">Daily calorie target (optional)<input type="number" id="dKcal" value="${esc(u.targets?.kcal ?? '')}" placeholder="${sug.target || ''}"></label>
-      <p class="tiny muted">An estimate to start from — adjust by 100–200 kcal after 2–3 weeks based on your weight trend. Not medical advice.</p>
-      <div class="acts"><button class="btn ghost" data-modal="cancel">Cancel</button><button class="btn primary" data-modal="ok">Save</button></div>`;
-    const keep = () => { p.age = num($('#dAge').value); p.height = num($('#dHeight').value); };
-    $('#dAge').onchange = $('#dHeight').onchange = () => { keep(); savePriv(); draw(); };
-    if ($('#dPlan')) $('#dPlan').onchange = e => { plan = e.target.value; d.start = $('#dStart').value || d.start; draw(); };
-  };
-  dietHook = k => { style = k; draw(); };
-  openModal('', null); draw();
-  const r = await new Promise(res => { modalResolve = res; });
-  dietHook = null;
-  if (r !== 'ok') return closeModalNow();
-  p.age = num($('#dAge').value); p.height = num($('#dHeight').value); savePriv();
-  const diet = { style, plan, start: $('#dStart')?.value || d.start, hours: plan === 'custom' ? clamp(+($('#dHours')?.value || 8), 4, 14) : IF_PLANS[plan]?.h || 8 };
-  const kcal = num($('#dKcal').value);
-  closeModalNow();
-  put('users', { ...db.users[u.id], diet, targets: { ...(u.targets || {}), kcal } });
-  render(); toast('Diet plan saved');
-}
-let dietHook = null;
-function dietCard(date) {
-  const u = me(), d = dietOf(u), t = { ...defaultTargets(), ...(u.targets || {}) }, day = dailyOf(u.id, date) || {}, f = date === todayISO() ? fastingState(u) : null, adh = windowAdherence(u);
-  const foods = day.foods || [];
-  return `<section class="card stack"><div class="sec-title"><h3>Food</h3><button class="btn xs ghost" data-act="diet-plan">${d.style === 'none' ? 'Set a diet plan' : d.style === 'if' ? '⏱️ ' + esc(d.plan === 'custom' ? d.hours + ' h window' : d.plan) : 'Calorie target'}</button></div>
-    ${f ? `<div class="note"><b>${f.open ? `🍽️ Eating window open · closes in ${durTxt(f.untilClose)}` : `⏳ Fasting${f.fastFor ? ' · ' + durTxt(f.fastFor) : ''} · window opens in ${durTxt(f.untilOpen)}`}</b><div class="small">Your window: ${esc(f.windowTxt)}${adh && adh.days ? ` · on plan ${adh.ok} of the last ${adh.days} logged days` : ''}</div></div>` : ''}
-    <div class="grid2"><div><div class="small barlbl"><span>Protein</span><b>${fmtNum(day.prot || 0, 1)} / ${t.prot} g</b></div><div class="prog"><i style="width:${Math.min(100, 100 * (+day.prot || 0) / t.prot)}%"></i></div></div>
-      <div><div class="small barlbl"><span>Calories</span><b>${fmtNum(day.kcal || 0)}${t.kcal ? ' / ' + fmtNum(t.kcal) : ''} kcal</b></div>${t.kcal ? `<div class="prog"><i style="width:${Math.min(100, 100 * (+day.kcal || 0) / t.kcal)}%"></i></div>` : ''}</div></div>
-    <div class="row"><button class="btn sm primary" data-act="food-search">＋ Add food</button>${recentFoods(u).slice(0, 5).map(x => `<button class="pill" data-act="food" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
-    ${foods.length ? `<div class="list">${foods.map((x, i) => `<div class="li small"><span class="muted" style="width:44px">${esc(x.t || '')}</span><span class="grow">${esc(x.name)} <span class="muted">${esc(x.unit || '')}</span>${d.style === 'if' && x.t && !inWindow(x.t, d) ? ' <span class="chip">outside window</span>' : ''}</span><span>${fmtNum(x.p, 1)} g · ${fmtNum(x.k)} kcal</span><button class="icon-btn" data-act="food-del" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}</div>` : '<p class="tiny muted">Search any food, or tap a recent one. Protein and calories add up automatically; today\'s foods get a time stamp for your fasting window.</p>'}
-  </section>`;
-}
-
 /* ---------- 44. Exercise history ---------- */
 function setTxt(x, s, u) {
   const k = s.wu ? 'W ' : s.drop ? 'D ' : '';
@@ -1946,23 +1944,9 @@ async function sessionSummary(rec, before) {
   render();
 }
 
-/* ---------- 47. Season standings (monthly) ---------- */
-function seasonTable(month) {
-  const thisWk = mondayOf(todayISO()), weeks = [];
-  for (let w = mondayOf(month + '-01'); w <= thisWk && monthOf(w) <= month; w = addDays(w, 7)) if (monthOf(w) === month) weeks.push(w);
-  const rows = users().map(u => { const pts = weeks.map(w => weekSummary(u.id, w).total); return { u, total: sum(pts), best: pts.length ? Math.max(...pts) : 0, weeks: pts.filter(p => p > 0).length }; })
-    .sort((a, b) => b.total - a.total || a.u.name.localeCompare(b.u.name));
-  return { weeks, rows, done: weeks.length && addDays(weeks[weeks.length - 1], 6) < todayISO() && monthOf(addDays(todayISO(), 0)) > month };
-}
+/* ---------- 47. Season champions (monthly) — see standings() in v21.js ---------- */
 function seasonWinners() {
-  return memo('seasonWins', () => {
-    const out = {}, first = allSessions()[0]?.date; if (!first) return out;
-    for (let m = monthOf(first); m < monthOf(todayISO()); m = addMonths(m + '-01', 1).slice(0, 7)) {
-      const t = seasonTable(m), active = t.rows.filter(r => r.total > 0);
-      if (active.length >= 2 && active[0].total > active[1].total) (out[active[0].u.id] ||= []).push(m);
-    }
-    return out;
-  });
+  return memo('seasonWins', () => { const out = {}; for (const x of hallOfFame().months) if (x.champ) (out[x.champ.u.id] ||= []).push(x.m); return out; });
 }
 
 /* ---------- 48. Monthly Wrapped (club) ---------- */
@@ -1975,7 +1959,7 @@ function wrapped(month) {
     const kc = kcalVisible(u) ? sum(ss.map(s => sessionKcal(s)?.mid || 0)) : 0;
     const cm = sum(ss.map(s => sessionStats(s).cmin)), ct = ({ ...defaultTargets(), ...(u.targets || {}) }).cardio * weeks.length;
     return { u, n: counted.length, vol: sum(ss.map(s => sessionStats(s).vol)), prs, kc, cmin: cm, cardioPct: ct ? cm / ct : 0,
-      consist: hit.length ? avg(hit.map(s => Math.min(1, s.done / s.effT))) : 0, pts: seasonTable(month).rows.find(r => r.u.id === u.id)?.total || 0,
+      consist: hit.length ? avg(hit.map(s => Math.min(1, s.done / s.effT))) : 0, pts: (() => { const r = monthStandings(month).ranked.find(x => x.u.id === u.id); return r ? r.avg : 0; })(),
       early: counted.filter(s => +(s.time || '12').slice(0, 2) < 8).length };
   });
   const top = (k, f = x => x[k]) => [...per].filter(x => f(x) > 0).sort((a, b) => f(b) - f(a))[0] || null;
@@ -1991,11 +1975,13 @@ async function showWrapped(month = monthOf(addDays(todayISO(), -7))) {
   const r = await openModal(`<div class="recap"><div class="row spread"><p class="k" style="color:inherit;opacity:.7">Uplift Wrapped · the club</p><span class="small" style="opacity:.7">${month === monthOf(todayISO()) ? 'so far' : 'final'}</span></div>
       <h2>${esc(fmtMonth(month))}</h2>
       <div class="rg"><div><b>${w.total.n}</b><span>sessions together</span></div><div><b>${w.total.prs}</b><span>personal records</span></div><div><b>${fmtNum(w.total.cmin)}</b><span>cardio minutes</span></div><div><b>${w.total.kc ? fmtNum(round10(w.total.kc)) : '—'}</b><span>kcal burned (est.)</span></div></div>
-      ${w.total.vol ? `<p style="font:500 1.15rem/1.35 var(--display)">${esc(funTotal(w.total.vol, viewer).replace("You've", 'Together you\'ve'))}</p>` : ''}
-      <div class="awards">${award('🏆', 'MVP', w.mvp, fmtNum(w.mvp?.pts) + ' league points')}${award('🔁', 'Most consistent', w.consistent, Math.round((w.consistent?.consist || 0) * 100) + '% of weekly targets')}
-        ${w.bigPr ? `<div><b>🚀 Biggest jump</b><span>${esc(w.bigPr.u.name)} · ${esc(EX(w.bigPr.e).name)} ${pct(w.bigPr.gain)}</span></div>` : ''}${award('🫀', 'Cardio captain', w.cardio, Math.round((w.cardio?.cardioPct || 0) * 100) + '% of their cardio target')}${award('🌅', 'Early bird', w.early, plural(w.early?.early || 0, 'session') + ' before 8 am')}</div></div>
+      ${w.total.vol ? `<p style="font:500 1.15rem/1.35 var(--display)">Together you've lifted ${esc(W.fmt(w.total.vol, viewer, 0))} — about ${esc(funN(w.total.vol, dailyPick(FUN_LIFT.slice(0, -1).filter(([x]) => w.total.vol >= x * 0.8)) || FUN_LIFT[5]))}.</p>` : ''}
+      <div class="awards">${award('🏆', 'MVP', w.mvp, fmtNum(w.mvp?.pts, 1) + ' points per active week')}${award('🔁', 'Most consistent', w.consistent, Math.round((w.consistent?.consist || 0) * 100) + '% of weekly targets')}
+        ${w.bigPr ? `<div><b>🚀 Biggest jump</b><span>${esc(w.bigPr.u.name)} · ${esc(EX(w.bigPr.e).name)} ${pct(w.bigPr.gain)}</span></div>` : ''}${award('🫀', 'Cardio captain', w.cardio, Math.round((w.cardio?.cardioPct || 0) * 100) + '% of their cardio target')}${award('🌅', 'Early bird', w.early, plural(w.early?.early || 0, 'session') + ' before 8 am')}</div>
+      ${(() => { const [f, t] = monthRange(month), rs = users().map(u => ({ u, r: dailyPick(roastsFor(u.id, f, t), u.id.length) })).filter(x => x.r); return rs.length ? `<p class="k" style="color:inherit;opacity:.7;margin-top:10px">🔥 Roast corner</p>${rs.map(x => `<p class="small"><b>${esc(x.u.name)}:</b> ${esc(x.r)}</p>`).join('')}` : ''; })()}</div>
     <div class="acts"><button class="btn ghost" data-modal="prev">‹ ${esc(fmtMonth(prev))}</button>${next <= monthOf(todayISO()) ? `<button class="btn ghost" data-modal="next">${esc(fmtMonth(next))} ›</button>` : ''}
-      <button class="btn ghost" data-modal="mine">My month</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn primary" data-modal="cancel">Close</button></div>`);
+      <button class="btn ghost" data-modal="mine">My month</button><button class="btn" data-modal="img">📸 Share image</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn primary" data-modal="cancel">Close</button></div>`);
+  if (r === 'img') { await shareImage('club', month); return showWrapped(month); }
   if (r === 'prev') return showWrapped(prev);
   if (r === 'next') return showWrapped(next);
   if (r === 'mine') return showRecap(dev.meId, month);
@@ -2020,6 +2006,517 @@ async function reminderDialog() {
     'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:Time to train', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   download('uplift-reminders.ics', ics, 'text/calendar');
   toast('Open the downloaded file to add it to your calendar', 4000);
+}
+
+/* ==========================================================================
+   Uplift 2.1: breaks & comeback mode, week/month/year leaderboards, the Diet tab,
+   a funnier monthly card with opt-in roast mode, shareable images, recomp view,
+   personal-best timeline, elliptical resistance in kg.
+   ========================================================================== */
+
+/* ---------- 51. Breaks (trips, injuries, time away) ----------
+   Stored in the synced "notes" collection (owned by the member), so no Apps Script change is needed.
+   Members can't delete records, so ending/cancelling a break edits it instead. */
+const BREAK_REASONS = { trip: ['🏝️', 'Trip'], injury: ['🩹', 'Injury'], illness: ['🤒', 'Illness'], other: ['⏸️', 'Other'] };
+const BREAK_FREE_DAYS = 42, BREAK_BACKDATE = 3, COMEBACK_DAYS = 14;
+const breaksOf = uidv => memo('brk:' + uidv, () => Object.values(db.notes).filter(n => n.kind === 'break' && n.uid === uidv && !n.cancelled && n.from && n.to && n.to >= n.from).sort((a, b) => a.from.localeCompare(b.from)));
+const allBreaks = () => memo('brkAll', () => Object.values(db.notes).filter(n => n.kind === 'break' && !n.cancelled && U(n.uid) && n.to >= n.from).sort((a, b) => a.from.localeCompare(b.from)));
+const breakLen = b => dayDiff(b.from, b.to) + 1;
+/** Breaks longer than 6 weeks need the organiser's OK; until then only the first 6 weeks count. */
+const breakPending = b => breakLen(b) > BREAK_FREE_DAYS && !(b.okTo && b.okTo >= b.to);
+const breakEnd = b => (breakPending(b) ? (b.okTo && b.okTo > addDays(b.from, BREAK_FREE_DAYS - 1) ? b.okTo : addDays(b.from, BREAK_FREE_DAYS - 1)) : b.to);
+function onBreak(uidv, date) { return breaksOf(uidv).find(b => date >= b.from && date <= breakEnd(b)) || null; }
+/** The 14 days after a break of 2+ weeks: lighter targets while you get back into it. */
+function comebackOf(uidv, date) {
+  return breaksOf(uidv).find(b => { const e = breakEnd(b); return dayDiff(b.from, e) >= 13 && date > e && dayDiff(e, date) <= COMEBACK_DAYS; }) || null;
+}
+const breakLabel = b => `${BREAK_REASONS[b.reason]?.[0] || '⏸️'} ${fmtShort(b.from)} – ${fmtShort(b.to)}`;
+function upcomingBreak(uidv) { const t = todayISO(); return breaksOf(uidv).find(b => breakEnd(b) >= t) || null; }
+
+async function breakDialog(id, forUid) {
+  const owner = forUid || dev.meId, cur = id ? db.notes[id] : null, admin = isAdmin(), today = todayISO();
+  const minFrom = admin ? '2020-01-01' : (cur && cur.from < addDays(today, -BREAK_BACKDATE) ? cur.from : addDays(today, -BREAK_BACKDATE));
+  let reason = cur?.reason || 'trip';
+  modalValidate = () => {
+    const f = $('#bkFrom').value, t = $('#bkTo').value;
+    if (!f || !t) { toast('Pick both dates'); return false; }
+    if (t < f) { toast('The end date is before the start'); return false; }
+    if (f < minFrom) { toast(`Breaks can start at most ${BREAK_BACKDATE} days ago`); return false; }
+    const clash = breaksOf(owner).find(b => b.id !== id && f <= b.to && t >= b.from);
+    if (clash) { toast('That overlaps another break'); return false; }
+    return true;
+  };
+  pickerHook = { reason: k => { reason = k; $$('#bkReason .pill').forEach(p => p.setAttribute('aria-pressed', p.dataset.br === k)); } };
+  const r = await openModal(`<h3>${cur ? 'Edit break' : 'Take a break'}</h3>
+    <p class="small muted">For trips, injuries or anything that keeps you out of the gym for a while. While you're away you have no targets, you can't come last, you don't owe stakes and your streak is frozen.</p>
+    <div class="pills" id="bkReason">${Object.entries(BREAK_REASONS).map(([k, [ico, l]]) => `<button type="button" class="pill" data-br="${k}" aria-pressed="${reason === k}">${ico} ${l}</button>`).join('')}</div>
+    <div class="grid2"><label class="fld">From<input type="date" id="bkFrom" value="${esc(cur?.from || today)}" min="${minFrom}"></label><label class="fld">Until (last day away)<input type="date" id="bkTo" value="${esc(cur?.to || addDays(today, 6))}"></label></div>
+    <p class="tiny muted">Friends see "${BREAK_REASONS.trip[0]} on a break" with the reason icon — never any details. Breaks can't start more than ${BREAK_BACKDATE} days ago, and anything over 6 weeks needs the organiser's OK (until then only the first 6 weeks count). Coming back after 2+ weeks gives you 2 weeks of lighter targets.</p>
+    <div class="acts"><button class="btn ghost" data-modal="cancel">Cancel</button><button class="btn primary" data-modal="ok">Save break</button></div>`, '#bkFrom');
+  pickerHook = null;
+  if (r !== 'ok') return;
+  const from = $('#bkFrom').value, to = $('#bkTo').value;
+  const rec = { ...(cur || {}), id: id || `${owner}|brk|${uid('b')}`, uid: owner, kind: 'break', reason, from, to, cancelled: false, created: cur?.created || nowISO() };
+  if (admin) rec.okTo = to;                       // the organiser's own (or organiser-made) breaks are approved
+  put('notes', rec); render();
+  toast(breakPending(rec) ? 'Break saved — over 6 weeks, so it needs the organiser\'s OK' : 'Break saved. Enjoy it!');
+}
+function endBreak(id) {
+  const b = db.notes[id]; if (!b) return;
+  const y = addDays(todayISO(), -1);
+  if (b.from > y) put('notes', { ...b, cancelled: true }); else put('notes', { ...b, to: y });
+  render(); toast('Welcome back! 💪');
+}
+function breaksCard(u) {
+  const list = breaksOf(u.id).filter(b => b.to >= addDays(todayISO(), -60)).reverse(), now = onBreak(u.id, todayISO());
+  return `<section class="card stack"><div class="sec-title"><h3>🏝️ Breaks</h3><button class="btn sm" data-act="break-new">＋ Take a break</button></div>
+    ${now ? `<p class="note small">You're on a break until <b>${esc(fmtDate(breakEnd(now)))}</b>. No targets until then.</p>` : ''}
+    ${list.length ? `<div class="list">${list.map(b => `<div class="li small"><span class="grow"><b>${esc(breakLabel(b))}</b> · ${plural(breakLen(b), 'day')}${breakPending(b) ? ' <span class="chip">waiting for organiser</span>' : ''}${b.to < todayISO() ? ' <span class="muted">· done</span>' : ''}</span>
+      ${b.to >= todayISO() ? `<button class="btn xs ghost" data-act="break-edit" data-id="${esc(b.id)}">Edit</button><button class="btn xs" data-act="break-end" data-id="${esc(b.id)}">${b.from > todayISO() ? 'Cancel' : 'End now'}</button>` : ''}</div>`).join('')}</div>`
+      : '<p class="small muted">Going on a trip, injured or out sick for a while? Add a break so it doesn\'t count against you.</p>'}</section>`;
+}
+/** Organiser: approve breaks longer than 6 weeks. */
+function pendingBreaksHtml() {
+  const p = allBreaks().filter(b => breakPending(b) && b.to >= todayISO());
+  if (!p.length || !isAdmin()) return '';
+  return `<section class="card stack"><h3>Breaks waiting for your OK</h3><div class="list">${p.map(b => `<div class="li small">${avatar(U(b.uid))}<span class="grow"><b>${esc(uname(b.uid))}</b> · ${esc(breakLabel(b))} · ${plural(breakLen(b), 'day')}<br><span class="tiny muted">${esc(BREAK_REASONS[b.reason]?.[1] || 'Other')} · only the first 6 weeks count until you approve</span></span><button class="btn xs primary" data-act="break-ok" data-id="${esc(b.id)}">Approve</button></div>`).join('')}</div></section>`;
+}
+function breakNotes(u) {
+  const t = todayISO(), b = onBreak(u.id, t), cb = comebackOf(u.id, t), out = [];
+  if (b) out.push({ pri: 99, ico: BREAK_REASONS[b.reason]?.[0] || '⏸️', title: `You're on a break until ${fmtShort(breakEnd(b))}`, body: b.reason === 'injury' ? 'No targets while you heal. Follow your doctor or physio — if you train around it, keep it pain-free.' : b.reason === 'illness' ? 'No targets while you recover. Rest, fluids and sleep. Ease back in once you\'ve had a couple of normal days.' : 'No targets, no stakes, streak frozen. Walking and stretching still count if you feel like it.', act: { act: 'break-end', label: 'Back early? End the break', idx: b.id } });
+  else if (cb) out.push({ pri: 90, ico: '👋', title: 'Welcome back — comeback mode is on', body: `Your session and cardio targets are halved until ${fmtShort(addDays(breakEnd(cb), COMEBACK_DAYS))}. Start at about 80–90% of your old weights for the first week; the first sessions back will feel hard and that's normal.` });
+  return out;
+}
+
+/* ---------- 52. Week / month / year leaderboards ----------
+   Month and year rank by average points per active week, so breaks and joining late don't count against you. */
+const SEASON_YEAR_START = 2027;   // December 2026 is the preseason
+function joinDate(uidv) {
+  return memo('join:' + uidv, () => { const u = U(uidv); return [(u?.created || '').slice(0, 10), sessionsOf(uidv)[0]?.date, dailiesOf(uidv)[0]?.date].filter(Boolean).sort()[0] || todayISO(); });
+}
+/** Founding members (joined in the club's first 2 weeks) are never rookies. */
+const clubStart = () => memo('clubStart', () => users().map(u => joinDate(u.id)).sort()[0] || todayISO());
+const isNewcomer = uidv => joinDate(uidv) > addDays(clubStart(), 14);
+/** First week that counts: the week you joined if you joined Mon–Wed, otherwise the next one. */
+function firstWeek(uidv) { const j = joinDate(uidv), w = mondayOf(j); return dayDiff(w, j) <= 2 ? w : addDays(w, 7); }
+function periodWeeks(from, to) {
+  const out = [], thisWk = mondayOf(todayISO());
+  for (let w = mondayOf(from); w <= to && w <= thisWk; w = addDays(w, 7)) if (w >= from) out.push(w);
+  return out;
+}
+function standings(from, to, minWeeks) {
+  return memo(`stand:${from}:${to}:${minWeeks}`, () => {
+    const weeks = periodWeeks(from, to), need = Math.min(minWeeks, weeks.length);
+    const rows = users().map(u => {
+      const fw = firstWeek(u.id), mine = weeks.filter(w => w >= fw).map(w => weekSummary(u.id, w)), act = mine.filter(s => !s.paused);
+      const total = sum(act.map(s => s.total));
+      return { u, active: act.length, away: mine.length - act.length, total, avg: act.length ? total / act.length : 0, sessions: sum(mine.map(s => s.done)),
+        best: act.length ? Math.max(...act.map(s => s.total)) : 0, rookie: isNewcomer(u.id) && joinDate(u.id) >= from, joined: joinDate(u.id) };
+    });
+    const ranked = rows.filter(r => r.active > 0 && r.active >= need).sort((a, b) => b.avg - a.avg || b.total - a.total || a.u.name.localeCompare(b.u.name));
+    const unranked = rows.filter(r => !ranked.includes(r)).sort((a, b) => b.avg - a.avg || a.u.name.localeCompare(b.u.name));
+    const iron = [...rows].filter(r => r.sessions > 0).sort((a, b) => b.sessions - a.sessions || b.avg - a.avg)[0] || null;
+    const rookie = rows.filter(r => r.rookie && r.active >= Math.min(2, weeks.length) && r.active > 0).sort((a, b) => b.avg - a.avg)[0] || null;
+    const done = weeks.length > 0 && addDays(weeks[weeks.length - 1], 6) < todayISO() && to < todayISO();
+    return { from, to, weeks, need, ranked, unranked, iron, rookie, done };
+  });
+}
+const monthRange = m => [m + '-01', addDays(addMonths(m + '-01', 1), -1)];
+const monthStandings = m => { const [a, b] = monthRange(m); return standings(a, b, 2); };
+const yearStandings = y => standings(`${y}-01-01`, `${y}-12-31`, 8);
+const yearLabel = y => (+y < SEASON_YEAR_START ? `Preseason ${y}` : `${y} season`);
+/** A clear winner: 2+ ranked members and no tie at the top. */
+const winnerOf = t => (t.ranked.length >= 2 && t.ranked[0].avg > t.ranked[1].avg + 1e-9 ? t.ranked[0] : null);
+function hallOfFame() {
+  return memo('hof', () => {
+    const first = allSessions()[0]?.date, out = { months: [], years: [] }; if (!first) return out;
+    for (let m = monthOf(first); m < monthOf(todayISO()); m = addMonths(m + '-01', 1).slice(0, 7)) {
+      const t = monthStandings(m); out.months.push({ m, champ: winnerOf(t), iron: t.iron, rookie: t.rookie });
+    }
+    for (let y = Math.max(SEASON_YEAR_START, +first.slice(0, 4)); y < +todayISO().slice(0, 4); y++) { const t = yearStandings(y); out.years.push({ y, champ: winnerOf(t), iron: t.iron, rookie: t.rookie }); }
+    out.months.reverse(); out.years.reverse();
+    return out;
+  });
+}
+function standingsTable(t, unit) {
+  const row = (r, i) => `<tr><td>${i === null ? '<span class="rank">–</span>' : `<span class="rank ${i === 0 && r.avg > 0 ? 'first' : ''}">${i + 1}</span>`}</td>
+    <td><span class="row" style="flex-wrap:nowrap;gap:8px">${avatar(r.u)}<span>${esc(r.u.name)}${r.rookie ? ' <span class="chip">rookie</span>' : ''}${onBreak(r.u.id, todayISO()) ? ' <span class="chip">🏝️ away</span>' : ''}</span></span></td>
+    <td class="r"><b>${r.active ? fmtNum(r.avg, 1) : '—'}</b></td><td class="r">${r.active}${r.away ? ` <span class="tiny muted">(+${r.away} away)</span>` : ''}</td><td class="r">${fmtNum(r.sessions)}</td><td class="r">${fmtNum(r.total)}</td></tr>`;
+  return `<div class="table-wrap"><table><thead><tr><th>#</th><th>Member</th><th class="r">Pts / week</th><th class="r">Active weeks</th><th class="r">Sessions</th><th class="r">Total pts</th></tr></thead><tbody>
+    ${t.ranked.map((r, i) => row(r, i)).join('')}${t.unranked.map(r => row(r, null)).join('')}</tbody></table></div>
+    ${t.unranked.length ? `<p class="tiny muted">No rank yet: needs ${plural(t.need, 'active week')} this ${unit}${t.need < (unit === 'year' ? 8 : 2) ? ' so far' : ''}. Weeks on a break and weeks before someone joined don't count.</p>` : ''}
+    <div class="row small" style="gap:14px">${t.iron ? `<span>🏋️ Iron Attendance: <b>${esc(t.iron.u.name)}</b> (${plural(t.iron.sessions, 'session')})</span>` : ''}${t.rookie ? `<span>🌱 Rookie of the ${unit}: <b>${esc(t.rookie.u.name)}</b></span>` : ''}</div>`;
+}
+function leaderboardCard() {
+  const mode = ui.lbMode || 'week', thisWk = mondayOf(todayISO()), lastWk = addDays(thisWk, -7);
+  const seg = `<div class="seg">${[['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map(([k, l]) => `<button type="button" data-act="lb-mode" data-v="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`;
+  let nav = '', body = '';
+  if (mode === 'week') {
+    const wk = ui.clubWk || thisWk, lg = league(wk);
+    nav = `<button class="icon-btn" data-act="club-wk" data-d="-7" aria-label="Previous week">‹</button><span class="small"><b>${wk === thisWk ? 'This week' : wk === lastWk ? 'Last week' : 'Week of ' + esc(fmtShort(wk))}</b></span><button class="icon-btn" data-act="club-wk" data-d="7" ${wk >= thisWk ? 'disabled' : ''} aria-label="Next week">›</button>`;
+    let rank = 0;
+    body = `<div class="table-wrap"><table><thead><tr><th>#</th><th>Member</th><th class="r">Sessions</th><th class="r">Train /40</th><th class="r">Cardio /15</th><th class="r">Steps /15</th><th class="r">Protein /15</th><th class="r">Records /10</th><th class="r">Log /5</th><th class="r">Total</th></tr></thead><tbody>
+      ${lg.map(x => { const away = x.s.paused, br = weekDays(wk).map(d => onBreak(x.u.id, d)).find(Boolean), i = away ? null : rank++;
+        return `<tr${away ? ' class="muted"' : ''}><td>${i === null ? '<span class="rank">–</span>' : `<span class="rank ${i === 0 && x.s.total > 0 ? 'first' : ''}">${i + 1}</span>`}</td><td><span class="row" style="flex-wrap:nowrap;gap:8px">${avatar(x.u)}<span>${esc(x.u.name)}${away ? ` <span class="chip">${br ? (BREAK_REASONS[br.reason]?.[0] || '⏸️') + ' on a break' : 'off this week'}</span>` : x.s.comeback ? ' <span class="chip">👋 comeback</span>' : ''}</span></span></td>
+          ${away ? '<td class="r" colspan="8"><span class="tiny">Not ranked — away most of the week</span></td>' : `<td class="r">${x.s.done}/${x.s.effT}${x.s.off ? ' <span class="tiny muted">(' + x.s.off + ' off)</span>' : ''}</td>${['train', 'cardio', 'steps', 'prot', 'prs', 'log'].map(k => `<td class="r">${fmtNum(x.s.pts[k], 1)}</td>`).join('')}<td class="r"><b>${fmtNum(x.s.total)}</b></td>`}</tr>`; }).join('')}</tbody></table></div>`;
+  } else if (mode === 'month') {
+    const m = ui.seasonM || monthOf(todayISO()), t = monthStandings(m);
+    nav = `<button class="icon-btn" data-act="season-m" data-d="-1" aria-label="Previous month">‹</button><span class="small"><b>${esc(fmtMonth(m))}</b>${m === monthOf(todayISO()) ? ' · so far' : ''}</span><button class="icon-btn" data-act="season-m" data-d="1" ${m >= monthOf(todayISO()) ? 'disabled' : ''} aria-label="Next month">›</button>`;
+    body = t.weeks.length ? standingsTable(t, 'month') : '<p class="small muted">The first week of the month hasn\'t started yet.</p>';
+  } else {
+    const y = ui.lbYear || +todayISO().slice(0, 4), t = yearStandings(y), now = +todayISO().slice(0, 4);
+    nav = `<button class="icon-btn" data-act="lb-year" data-d="-1" aria-label="Previous year">‹</button><span class="small"><b>${esc(yearLabel(y))}</b></span><button class="icon-btn" data-act="lb-year" data-d="1" ${y >= now ? 'disabled' : ''} aria-label="Next year">›</button>`;
+    body = (y < SEASON_YEAR_START ? `<p class="note small">The first full season starts on <b>1 January ${SEASON_YEAR_START}</b>. This is the warm-up: it counts for bragging rights only.</p>` : '') + (t.weeks.length ? standingsTable(t, 'year') : `<p class="small muted">The ${y} season starts on 1 January.</p>`);
+  }
+  return `<section class="card stack"><div class="sec-title"><h2>Leaderboard</h2>${seg}</div><div class="row">${nav}</div>${body}
+    <details class="box"><summary>How points work (and why it's fair)</summary><div class="small stack" style="gap:6px">
+      <p>Everyone is scored against <b>their own targets</b>, never against each other's numbers — so it doesn't matter who lifts heavier, weighs more, or started earlier.</p>
+      <p><b>Train 40:</b> sessions done ÷ your weekly target. <b>Cardio 15:</b> minutes ÷ your weekly cardio target. <b>Steps 15</b> and <b>Protein 15:</b> share of days you hit your own target. <b>Records 10:</b> 2.5 per personal record (beating your own best). <b>Log 5:</b> days you logged anything.</p>
+      <p>Targets lock on Monday. Sick, travel and rough days shrink that week's targets. A week mostly on a <b>break</b> isn't ranked at all, and you can't come last or owe stakes.</p>
+      <p><b>Month and year</b> rank by <b>average points per active week</b>, so joining late or taking a trip doesn't drag you down. You need ${plural(2, 'active week')} to be ranked in a month and 8 in a year. Ties go to whoever has more total points. <b>Iron Attendance</b> goes to the most sessions overall; <b>Rookie</b> to the best newcomer who joined that month or year.</p></div></details>
+  </section>`;
+}
+function hallOfFameCard() {
+  const h = hallOfFame(); if (!h.months.length && !h.years.length) return '';
+  return `<section class="card stack"><h3>🏛️ Hall of Fame</h3>
+    ${h.years.length ? `<div class="list">${h.years.map(x => `<div class="li"><span class="grow"><b>${esc(yearLabel(x.y))}</b><br><span class="small">👑 ${x.champ ? esc(x.champ.u.name) : 'no clear winner'}${x.iron ? ` · 🏋️ ${esc(x.iron.u.name)}` : ''}${x.rookie ? ` · 🌱 ${esc(x.rookie.u.name)}` : ''}</span></span></div>`).join('')}</div>` : ''}
+    <div class="list">${h.months.slice(0, ui.hofAll ? 99 : 6).map(x => `<div class="li small"><span style="width:110px"><b>${esc(fmtMonth(x.m))}</b></span><span class="grow">👑 ${x.champ ? esc(x.champ.u.name) : '<span class="muted">tie / too few</span>'}${x.iron ? ` · 🏋️ ${esc(x.iron.u.name)}` : ''}${x.rookie ? ` · 🌱 ${esc(x.rookie.u.name)}` : ''}</span></div>`).join('')}</div>
+    ${h.months.length > 6 ? `<button class="link small" data-act="hof-all">${ui.hofAll ? 'Show less' : 'Show all months'}</button>` : ''}
+    <p class="tiny muted">👑 month champion (best average) · 🏋️ Iron Attendance (most sessions) · 🌱 Rookie (best newcomer)</p></section>`;
+}
+
+/* ---------- 53. Diet tab ---------- */
+const MEALS = [['b', 'Breakfast', '🌅'], ['l', 'Lunch', '🍛'], ['s', 'Snacks', '🍎'], ['d', 'Dinner', '🌙']];
+const slotFor = t => { const h = +String(t || '12').slice(0, 2); return h >= 4 && h < 11 ? 'b' : h >= 11 && h < 16 ? 'l' : h >= 16 && h < 19 ? 's' : 'd'; };
+const foodSlot = f => f.m || (f.t ? slotFor(f.t) : 's');
+const DIET_GOALS = { cut: ['Lose fat', 'A moderate calorie deficit'], maintain: ['Maintain', 'Eat around maintenance'], bulk: ['Lean bulk', 'A small surplus to build muscle'] };
+const DIET_MACROS = { balanced: ['Balanced', 'Your protein target, then carbs and fat'], highprot: ['High-protein', 'About 2 g protein per kg of body weight'], lowcarb: ['Low-carb', 'Carbs capped at about 20% of calories'] };
+const DIET_PREFS = { any: 'Everything', nonveg: 'Non-veg', egg: 'Eggetarian', veg: 'Vegetarian', vegan: 'Vegan' };
+const prefOk = (f, pref) => !f.t || pref === 'any' || pref === 'nonveg' || (pref === 'vegan' ? f.t === 'vg' : pref === 'veg' ? f.t === 'vg' || f.t === 'v' : pref === 'egg' ? f.t !== 'n' : true);
+/** Rough restaurant estimates (medium portion); small ×0.7, large ×1.4. */
+const EAT_OUT = { thali: ['Thali / curry meal (veg)', 18, 800, 100, 32], thali_nv: ['Curry meal (non-veg)', 35, 900, 90, 40], biryani: ['Biryani', 25, 800, 100, 30], pizza: ['Pizza (2–3 slices)', 25, 750, 85, 30],
+  burger: ['Burger & fries', 25, 900, 95, 45], chinese: ['Chinese / Indo-Chinese', 20, 750, 90, 30], south: ['South Indian meal', 15, 600, 90, 18], chaat: ['Street food / chaat', 10, 500, 70, 18],
+  wrap: ['Sandwich / wrap / roll', 20, 500, 55, 20], dessert: ['Dessert', 6, 400, 55, 18], shake: ['Shake / sweet drink', 8, 350, 55, 10] };
+const EAT_SIZE = { s: ['Small', 0.7], m: ['Medium', 1], l: ['Large', 1.4] };
+
+function macroTargets(u) {
+  const t = { ...defaultTargets(), ...(u.targets || {}) }, d = dietOf(u), kcal = num(t.kcal), out = { kcal, prot: t.prot, carb: null, fat: null };
+  if (!kcal) return out;
+  out.fat = Math.round(kcal * (d.macro === 'lowcarb' ? 0.4 : d.macro === 'highprot' ? 0.25 : 0.28) / 9);
+  out.carb = Math.max(0, Math.round((kcal - t.prot * 4 - out.fat * 9) / 4));
+  if (d.macro === 'lowcarb') { const cap = Math.round(kcal * 0.2 / 4); if (out.carb > cap) { out.fat = Math.round(out.fat + (out.carb - cap) * 4 / 9); out.carb = cap; } }
+  return out;
+}
+function dayMacros(uidv, date) {
+  const d = dailyOf(uidv, date) || {}, foods = d.foods || [];
+  return { kcal: num(d.kcal) || 0, prot: num(d.prot) || 0, carb: sum(foods.map(f => +f.c || 0)), fat: sum(foods.map(f => +f.f || 0)), foods, water: num(d.water) || 0 };
+}
+/** Adds food entries to a day, with a meal slot and (for today) the time. */
+function logFoods(date, items, slot) {
+  const d = dailyOf(dev.meId, date) || {}, t = date === todayISO() ? timeNow() : null, m = slot || (t ? slotFor(t) : 's');
+  const add = items.map(x => ({ id: x.id, name: x.name, unit: x.unit || '', p: +(+x.p || 0).toFixed(1), k: Math.round(+x.k || 0), ...(num(x.c) !== null ? { c: +(+x.c).toFixed(1) } : {}), ...(num(x.f) !== null ? { f: +(+x.f).toFixed(1) } : {}), m, ...(t ? { t } : {}), ...(x.out ? { out: true } : {}) }));
+  setDaily(date, { foods: [...(d.foods || []), ...add], prot: +((num(d.prot) || 0) + sum(add.map(x => x.p))).toFixed(1), kcal: Math.round((num(d.kcal) || 0) + sum(add.map(x => x.k))) });
+  return add;
+}
+function addFood(date, id, mult = 1, slot = null) {
+  const f = allFoods().find(x => x.id === id); if (!f) return;
+  logFoods(date, [{ id: f.id, name: f.name, unit: (mult !== 1 ? mult + ' × ' : '') + f.unit, p: f.p * mult, k: f.k * mult, c: num(f.c) !== null ? f.c * mult : null, f: num(f.f) !== null ? f.f * mult : null }], slot);
+  toast(`+${fmtNum(f.p * mult, 1)} g protein · ${f.name}`);
+}
+const savedMeals = (u = me()) => Object.values(db.foods).filter(f => f.meal && !f.gone && f.owner === u.id).sort((a, b) => a.name.localeCompare(b.name));
+async function saveMealDialog(date, slot) {
+  const items = (dailyOf(dev.meId, date)?.foods || []).filter(f => foodSlot(f) === slot);
+  if (!items.length) return toast('Add some food to this meal first');
+  modalValidate = () => { if (!$('#mlName').value.trim()) { toast('Give it a name'); return false; } return true; };
+  const label = MEALS.find(x => x[0] === slot)[1];
+  const r = await openModal(`<h3>Save as a meal</h3><p class="small muted">${esc(items.map(f => f.name).join(', '))} · ${fmtNum(sum(items.map(f => f.p)), 1)} g protein · ${fmtNum(sum(items.map(f => f.k)))} kcal</p>
+    <label class="fld">Name<input type="text" id="mlName" maxlength="40" value="My usual ${esc(label.toLowerCase())}"></label>
+    <div class="acts"><button class="btn ghost" data-modal="cancel">Cancel</button><button class="btn primary" data-modal="ok">Save meal</button></div>`, '#mlName');
+  if (r !== 'ok') return;
+  put('foods', { id: uid('ml'), owner: dev.meId, meal: true, slot, name: $('#mlName').value.trim(), items: items.map(({ t, m, ...x }) => x) });
+  render(); toast('Saved — one tap to log it next time');
+}
+async function eatOutDialog(date) {
+  let type = 'thali', size = 'm';
+  const est = () => { const [l, p, k, c, f] = EAT_OUT[type], m = EAT_SIZE[size][1]; return { id: 'out_' + type, name: `${l} (eating out, ${EAT_SIZE[size][0].toLowerCase()})`, unit: 'estimate', p: p * m, k: k * m, c: c * m, f: f * m, out: true }; };
+  const draw = () => { const e = est();
+    $('#eoTypes').innerHTML = Object.entries(EAT_OUT).map(([k, [l]]) => `<button type="button" class="pill" data-eo="${k}" aria-pressed="${type === k}">${esc(l)}</button>`).join('');
+    $('#eoSize').innerHTML = Object.entries(EAT_SIZE).map(([k, [l]]) => `<button type="button" data-eos="${k}" aria-pressed="${size === k}">${l}</button>`).join('');
+    $('#eoEst').textContent = `≈ ${fmtNum(round10(e.k))} kcal · ${fmtNum(e.p)} g protein · ${fmtNum(e.c)} g carbs · ${fmtNum(e.f)} g fat`; };
+  pickerHook = { eo: k => { type = k; draw(); }, eos: k => { size = k; draw(); } };
+  const p = openModal(`<h3>🍽️ Eating out</h3><p class="small muted">No menu to look up? Pick the closest thing and a portion size. It's a rough estimate — restaurant food usually has more oil than home food, and these numbers allow for that.</p>
+    <div class="pills" id="eoTypes"></div><div class="seg" id="eoSize"></div><p class="small" id="eoEst"></p>
+    <label class="fld">Meal<select id="eoSlot">${MEALS.map(([k, l]) => `<option value="${k}"${slotFor(timeNow()) === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="acts"><button class="btn ghost" data-modal="cancel">Cancel</button><button class="btn primary" data-modal="ok">Add estimate</button></div>`);
+  draw();
+  const r = await p; pickerHook = null;
+  if (r !== 'ok') return;
+  logFoods(date, [est()], $('#eoSlot').value); render(); toast('Estimate added');
+}
+function fastLengths(u, days = 7) {
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const d = addDays(todayISO(), -i), a = (dailyOf(u.id, addDays(d, -1))?.foods || []).filter(f => f.t).map(f => f.t).sort().pop(), b = (dailyOf(u.id, d)?.foods || []).filter(f => f.t).map(f => f.t).sort()[0];
+    if (a && b) out.push({ date: d, h: (1440 - hm(a) + hm(b)) / 60 });
+  }
+  return out;
+}
+function fastStreak(u) {
+  const d = dietOf(u); if (!d.fast) return 0;
+  let n = 0;
+  for (let i = 0; i < 400; i++) {
+    const foods = (dailyOf(u.id, addDays(todayISO(), -i))?.foods || []).filter(f => f.t);
+    if (!foods.length) { if (i === 0) continue; break; }
+    if (!foods.every(f => inWindow(f.t, d))) break;
+    n++;
+  }
+  return n;
+}
+/** Per-day diet result: did you log, hit protein, keep the window, land near your calories? */
+function dietDay(u, date) {
+  const d = dietOf(u), t = { ...defaultTargets(), ...(u.targets || {}) }, r = dailyOf(u.id, date) || {}, foods = (r.foods || []).filter(f => f.t);
+  const logged = num(r.prot) !== null || num(r.kcal) !== null || (r.foods || []).length > 0;
+  return { logged, prot: logged && num(r.prot) >= t.prot, win: d.fast && foods.length ? foods.every(f => inWindow(f.t, d)) : null,
+    kcalOk: num(t.kcal) && num(r.kcal) ? Math.abs(r.kcal - t.kcal) <= t.kcal * 0.1 : null };
+}
+function bar(label, v, target, unit, d = 0) {
+  return `<div><div class="small barlbl"><span>${label}</span><b>${fmtNum(v, d)}${target ? ' / ' + fmtNum(target) : ''} ${unit}</b></div>${target ? `<div class="prog"><i style="width:${Math.min(100, 100 * v / target)}%"></i></div>` : ''}</div>`;
+}
+function renderDiet(v) {
+  const u = me(), date = ui.dietDate || todayISO(), d = dietOf(u), mt = macroTargets(u), m = dayMacros(u.id, date), isToday = date === todayISO();
+  const f = isToday ? fastingState(u) : null, adh = windowAdherence(u), fl = fastLengths(u), streak = fastStreak(u), t = { ...defaultTargets(), ...(u.targets || {}) };
+  const y = addDays(date, -1), yFoods = dailyOf(u.id, y)?.foods || [], meals = savedMeals(u);
+  const planChips = [DIET_GOALS[d.goal][0], DIET_MACROS[d.macro][0], d.fast ? '⏱️ ' + (d.plan === 'custom' ? d.hours + ' h window' : d.plan) : null, d.pref !== 'any' ? DIET_PREFS[d.pref] : null].filter(Boolean);
+  const mealHtml = ([k, l, ico]) => {
+    const items = m.foods.map((x, i) => ({ x, i })).filter(({ x }) => foodSlot(x) === k), yItems = yFoods.filter(x => foodSlot(x) === k);
+    return `<div class="meal"><div class="sec-title"><h4>${ico} ${l}</h4><span class="small muted">${items.length ? `${fmtNum(sum(items.map(o => o.x.p)), 1)} g · ${fmtNum(sum(items.map(o => o.x.k)))} kcal` : ''}</span></div>
+      ${items.length ? `<div class="list">${items.map(({ x, i }) => `<div class="li small"><span class="muted" style="width:40px">${esc(x.t || '')}</span><span class="grow">${esc(x.name)} <span class="muted">${esc(x.unit || '')}</span>${d.fast && x.t && !inWindow(x.t, d) ? ' <span class="chip">outside window</span>' : ''}</span><span class="tiny">${fmtNum(x.p, 1)} g · ${fmtNum(x.k)} kcal</span><button class="icon-btn" data-act="food-del" data-i="${i}" data-date="${date}" aria-label="Remove">×</button></div>`).join('')}</div>` : ''}
+      <div class="row" style="gap:6px"><button class="btn xs" data-act="food-search" data-m="${k}">＋ Add</button>${yItems.length ? `<button class="btn xs ghost" data-act="meal-yday" data-m="${k}">↺ Same as yesterday</button>` : ''}${items.length ? `<button class="btn xs ghost" data-act="meal-save" data-m="${k}">☆ Save as meal</button>` : ''}</div></div>`;
+  };
+  const weeks = Array.from({ length: 8 }, (_, i) => addDays(mondayOf(todayISO()), -7 * (7 - i)));
+  const rate = (w, key) => { const days = weekDays(w).filter(x => x <= todayISO()).map(x => dietDay(u, x)).filter(r => r.logged && r[key] !== null); return days.length ? Math.round(100 * days.filter(r => r[key]).length / days.length) : null; };
+  const series = [['Protein target', 'prot', 'var(--s1)'], ...(d.fast ? [['Eating window kept', 'win', 'var(--s2)']] : []), ...(num(t.kcal) ? [['Calories within 10%', 'kcalOk', 'var(--s3)']] : [])]
+    .map(([n, k, c]) => ({ name: n, color: c, pts: weeks.map(w => { const r = rate(w, k); return r === null ? null : { x: w, y: r }; }).filter(Boolean) })).filter(s => s.pts.length);
+  const cal = calendarChart(5, x => { const r = dietDay(u, x); if (!r.logged) return { lvl: 0, tip: 'Nothing logged' };
+    const good = [r.prot, r.win, r.kcalOk].filter(z => z !== null), hit = good.filter(Boolean).length;
+    return { lvl: hit === good.length ? 4 : hit ? 2 : 1, mark: r.win === false, tip: [r.prot ? '✓ protein' : '✗ protein', r.win === null ? '' : r.win ? '✓ window' : '✗ outside window', r.kcalOk === null ? '' : r.kcalOk ? '✓ calories' : '✗ calories'].filter(Boolean).join(' · ') }; });
+  v.innerHTML = `<div class="stack">
+    <section class="card stack"><div class="sec-title"><h2>Diet</h2><div class="row"><button class="icon-btn" data-act="diet-date" data-d="-1" aria-label="Previous day">‹</button><input type="date" id="dietDate" value="${date}" max="${todayISO()}" style="width:auto"><button class="icon-btn" data-act="diet-date" data-d="1" ${isToday ? 'disabled' : ''} aria-label="Next day">›</button></div></div>
+      <div class="row"><div class="pills">${planChips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div><button class="btn xs ghost" data-act="diet-plan">Edit plan</button></div>
+      <div class="grid2">${bar('Calories', m.kcal, mt.kcal, 'kcal')}${bar('Protein', m.prot, mt.prot, 'g', 1)}${bar('Carbs', m.carb, mt.carb, 'g')}${bar('Fat', m.fat, mt.fat, 'g')}</div>
+      ${!mt.kcal ? '<p class="tiny muted">Set a calorie target in your diet plan to see carb and fat targets too.</p>' : ''}
+      <p class="tiny muted">Carbs and fat are counted from foods you add (not from numbers typed on the Log tab).</p></section>
+    ${d.fast ? `<section class="card stack"><div class="sec-title"><h3>⏱️ Fasting · ${esc(d.plan === 'custom' ? d.hours + ' h window' : d.plan)}</h3><span class="chip solid">🔥 ${plural(streak, 'day')} on plan</span></div>
+      ${f ? `<div class="fast-big"><b>${f.open ? 'Eating window open' : 'Fasting'}</b><span>${f.open ? `closes in ${durTxt(f.untilClose)}` : `${f.fastFor ? durTxt(f.fastFor) + ' so far · ' : ''}window opens in ${durTxt(f.untilOpen)}`}</span><div class="prog"><i style="width:${f.open ? Math.min(100, 100 * (1 - f.untilClose / (d.hours * 60))) : Math.min(100, 100 * (1 - f.untilOpen / ((24 - d.hours) * 60)))}%"></i></div></div>` : ''}
+      <div class="kpis"><div class="kpi"><b style="font-size:1.35rem">${esc(f?.windowTxt || `${d.start}–${fromHm(hm(d.start) + d.hours * 60)}`)}</b><span>Your eating window</span></div>
+        <div class="kpi"><b>${fl[0] ? durTxt(fl[0].h * 60) : '—'}</b><span>Last overnight fast</span></div>
+        <div class="kpi"><b>${fl.length ? durTxt(avg(fl.map(x => x.h)) * 60) : '—'}</b><span>Average fast, last 7 days</span></div>
+        <div class="kpi"><b>${adh && adh.days ? `${adh.ok}/${adh.days}` : '—'}</b><span>Days on plan, last 7 logged</span></div></div>
+      <p class="tiny muted">Fasts are measured from your last timed food to your first one the next day. Feeling dizzy, faint or unwell? Eat something and ease off the plan.</p></section>` : ''}
+    <section class="card stack"><div class="sec-title"><h3>Meals</h3><div class="row" style="gap:6px"><button class="btn sm" data-act="eat-out">🍽️ Eating out</button>${yFoods.length && !m.foods.length ? '<button class="btn sm ghost" data-act="meal-yday" data-m="all">↺ Copy all of yesterday</button>' : ''}</div></div>
+      ${meals.length ? `<div class="row" style="gap:6px"><span class="tiny muted">Saved meals:</span>${meals.map(x => `<span class="pill-pair"><button class="pill" data-act="meal-add" data-id="${esc(x.id)}">＋ ${esc(x.name)}</button><button class="icon-btn" data-act="meal-forget" data-id="${esc(x.id)}" aria-label="Remove saved meal" style="width:28px;height:28px">×</button></span>`).join('')}</div>` : ''}
+      ${MEALS.map(mealHtml).join('<hr class="hr">')}</section>
+    <div class="cols">
+      <section class="card stack"><h3>💧 Water</h3>${bar('Today', m.water, t.water, 'L', 1)}<div class="row"><button class="btn sm" data-act="water" data-v="0.25" data-date="${date}">+250 ml</button><button class="btn sm" data-act="water" data-v="0.5" data-date="${date}">+500 ml</button></div></section>
+      ${chartCard('Last 5 weeks', 'Boldest square = hit every diet target that day. Dashed outline = ate outside your window.', cal)}
+    </div>
+    ${series.length ? chartCard('Weekly adherence', 'Share of logged days you hit each target.', lineChart({ series, yFmt: x => x + '%', yLab: 'Days on target', zero: true })) : ''}
+    <p class="tiny muted">🔒 Friends only see whether you hit your protein target — never what you ate. Change it in Me → What friends can see. The organiser's Google Sheet still stores every log.</p>
+  </div>`;
+}
+async function dietDialog() {
+  const u = me(), d = dietOf(u), p = pv(u.id);
+  let goal = d.goal, macro = d.macro, pref = d.pref, fast = d.fast, plan = d.plan;
+  const draw = () => {
+    const sug = calorieSuggestion({ ...u, diet: { ...d, goal } });
+    $('#modalCard').innerHTML = `<h3>Diet plan</h3>
+      <h4>Goal</h4><div class="quiz-opts">${Object.entries(DIET_GOALS).map(([k, [t, s]]) => `<button type="button" class="quiz-opt" data-dg="${k}" aria-pressed="${goal === k}"><b>${t}</b><span>${s}</span></button>`).join('')}</div>
+      <h4>Style</h4><div class="quiz-opts">${Object.entries(DIET_MACROS).map(([k, [t, s]]) => `<button type="button" class="quiz-opt" data-dm="${k}" aria-pressed="${macro === k}"><b>${t}</b><span>${s}</span></button>`).join('')}</div>
+      <label class="fld">Food preference<select id="dPref">${Object.entries(DIET_PREFS).map(([k, l]) => `<option value="${k}"${pref === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="check"><input type="checkbox" id="dFast" ${fast ? 'checked' : ''}>Intermittent fasting</label>
+      ${fast ? `<div class="grid2"><label class="fld">Plan<select id="dPlan">${Object.entries(IF_PLANS).map(([k, x]) => `<option value="${k}"${plan === k ? ' selected' : ''}>${x.label}</option>`).join('')}</select></label>
+        <label class="fld">Eating window starts<input type="time" id="dStart" value="${esc(d.start)}"></label>
+        ${plan === 'custom' ? `<label class="fld">Window length (hours)<input type="number" id="dHours" value="${esc(d.hours)}" min="4" max="14"></label>` : ''}</div>
+        <p class="small note">Fasting works by making it easier to eat less — trials find it about as effective as regular calorie cutting, and lifting keeps your muscle as long as protein stays high. <b>Not recommended</b> if you're under 18, pregnant or breastfeeding, have diabetes on medication, or have a history of eating disorders — check with a doctor first.</p>` : ''}
+      <h4 style="margin-top:4px">Calorie target</h4>
+      <div class="grid2"><label class="fld">Age 🔒<input type="number" id="dAge" value="${esc(p.age ?? '')}" min="16" max="90"></label><label class="fld">Height (cm) 🔒<input type="number" id="dHeight" value="${esc(p.height ?? '')}" min="120" max="230"></label></div>
+      ${sug.missing ? `<p class="small muted">To suggest a target I need your ${esc(sug.missing.join(', '))}. Age and height stay on this phone.</p>`
+        : `<p class="small">Estimated maintenance: <b>${fmtNum(sug.tdee)} kcal</b>/day. For "${esc(DIET_GOALS[goal][0])}": <b>${fmtNum(sug.target)} kcal</b>/day${sug.floorHit ? ' (kept at a safe minimum)' : ''}.</p>`}
+      <label class="fld">Daily calorie target<input type="number" id="dKcal" value="${esc(u.targets?.kcal ?? '')}" placeholder="${sug.target ? 'Leave blank to use ' + sug.target : 'optional'}"></label>
+      ${macro === 'highprot' && bodyKg(u.id) ? `<p class="small">High-protein sets your protein target to <b>${Math.max(+(u.targets?.prot || 0), Math.round(bodyKg(u.id) * 2 / 5) * 5)} g</b> from next Monday (this week's league target stays locked).</p>` : ''}
+      <p class="tiny muted">An estimate to start from — adjust by 100–200 kcal after 2–3 weeks based on your weight trend. Not medical advice.</p>
+      <div class="acts"><button class="btn ghost" data-modal="cancel">Cancel</button><button class="btn primary" data-modal="ok">Save</button></div>`;
+    const keep = () => { p.age = num($('#dAge').value); p.height = num($('#dHeight').value); pref = $('#dPref').value; d.start = $('#dStart')?.value || d.start; };
+    $('#dAge').onchange = $('#dHeight').onchange = () => { keep(); savePriv(); draw(); };
+    $('#dFast').onchange = e => { keep(); fast = e.target.checked; draw(); };
+    if ($('#dPlan')) $('#dPlan').onchange = e => { keep(); plan = e.target.value; draw(); };
+  };
+  dietHook = (k, v) => { if ($('#dPref')) pref = $('#dPref').value; if (k === 'dg') goal = v; else macro = v; draw(); };
+  openModal('', null); draw();
+  const r = await new Promise(res => { modalResolve = res; });
+  dietHook = null;
+  if (r !== 'ok') return closeModalNow();
+  p.age = num($('#dAge').value); p.height = num($('#dHeight').value); savePriv();
+  pref = $('#dPref').value;
+  const diet = { goal, macro, pref, fast, style: fast ? 'if' : 'none', plan, start: $('#dStart')?.value || d.start, hours: plan === 'custom' ? clamp(+($('#dHours')?.value || 8), 4, 14) : IF_PLANS[plan]?.h || 8 };
+  const sug = calorieSuggestion({ ...u, diet });
+  const kcal = num($('#dKcal').value) ?? (sug.target || null);
+  const targets = { ...(u.targets || {}), kcal };
+  if (macro === 'highprot' && bodyKg(u.id)) targets.prot = Math.max(+(u.targets?.prot || 0), Math.round(bodyKg(u.id) * 2 / 5) * 5);
+  closeModalNow();
+  put('users', { ...db.users[u.id], diet, targets });
+  render(); toast('Diet plan saved');
+}
+let dietHook = null;
+/** Small card on the Log tab pointing to the Diet tab. */
+function dietMini(date) {
+  const u = me(), m = dayMacros(u.id, date), mt = macroTargets(u);
+  return `<section class="card stack"><div class="sec-title"><h3>Food</h3><button class="btn xs" data-act="tab" data-tab="diet">Open Diet tab ›</button></div>
+    <div class="grid2">${bar('Protein', m.prot, mt.prot, 'g', 1)}${bar('Calories', m.kcal, mt.kcal, 'kcal')}</div>
+    <p class="tiny muted">Meals, macros, fasting and saved meals live on the Diet tab. You can still type totals in the boxes above.</p></section>`;
+}
+
+/* ---------- 54. "This month so far": pace, fun comparisons, roast mode ---------- */
+const FUN_CARDIO = [[150, 'trips from Mumbai to Pune', 'trip from Mumbai to Pune'], [5.6, 'Bandra–Worli Sea Link crossings', 'Sea Link crossing'], [3.6, 'lengths of Marine Drive', 'length of Marine Drive']];
+const FUN_KCAL = [[290, 'vada pavs', 'vada pav'], [260, 'samosas', 'samosa'], [150, 'gulab jamuns', 'gulab jamun'], [220, 'Dairy Milk bars', 'Dairy Milk bar']];
+const FUN_MIN = [[165, 'Bollywood movies', 'Bollywood movie'], [90, 'IPL innings', 'IPL innings'], [22, 'sitcom episodes', 'sitcom episode']];
+const FUN_LIFT = [[150000, 'blue whales', 'blue whale'], [36000, 'Mumbai local train coaches', 'Mumbai local coach'], [5000, 'elephants', 'elephant'], [1200, 'Maruti Swifts', 'Maruti Swift'], [400, 'auto-rickshaws', 'auto-rickshaw'], [195, 'Royal Enfield Bullets', 'Royal Enfield Bullet'], [65, 'average men', 'average man']];
+const funN = (v, [w, pl, sg]) => { const n = v / w; return `${n >= 10 ? fmtNum(n) : fmtNum(n, 1)} ${n >= 0.95 && n < 1.05 ? sg : pl}`; };
+/** Day-seeded pick so the line changes daily but not on every re-render. */
+function dailyPick(arr, salt = 0) { if (!arr.length) return null; const d = dayDiff('2026-01-01', todayISO()); return arr[(d + salt) % arr.length]; }
+function monthStats(uidv, from, to) {
+  const ss = sessionsOf(uidv).filter(s => s.date >= from && s.date <= to), counted = ss.filter(countsAsSession), st = ss.map(sessionStats);
+  const km = sum(ss.flatMap(s => (s.cardio || []).map(c => +c.dist || 0))), cmin = sum(st.map(x => x.cmin));
+  const steps = sum(dailiesOf(uidv).filter(d => d.date >= from && d.date <= to).map(d => +d.steps || 0));
+  const legs = sum(st.map(x => ['quads', 'hamstrings', 'glutes', 'calves', 'adductors'].reduce((a, m) => a + (x.musc[m] || 0), 0))), sets = sum(st.map(x => x.sets));
+  const kc = U(uidv) && kcalVisible(U(uidv)) ? sum(ss.map(s => sessionKcal(s)?.mid || 0)) : 0;
+  const mins = sum(ss.map(s => num(s.dur) || 0)), prs = prsOf(uidv).list.filter(p => p.date >= from && p.date <= to).length;
+  return { ss, n: counted.length, vol: sum(st.map(x => x.vol)), km, cmin, steps, legs, sets, kc, mins, prs };
+}
+/** You vs last month at the same point. */
+function paceLine(uidv) {
+  const t = todayISO(), day = +t.slice(8, 10), from = monthOf(t) + '-01', lastFrom = addMonths(from, -1);
+  const lastTo = addDays(lastFrom, Math.min(day, +addDays(from, -1).slice(8, 10)) - 1);
+  if (sessionsOf(uidv)[0]?.date > lastFrom) return null;       // no full last month to compare with
+  const a = monthStats(uidv, from, t).n, b = monthStats(uidv, lastFrom, lastTo).n, lm = fmtMonth(monthOf(lastFrom)).split(' ')[0];
+  if (a === b) return `Neck and neck with ${lm}: ${plural(a, 'session')} by day ${day} both times.`;
+  return a > b ? `📈 ${plural(a - b, 'session')} ahead of ${lm} at this point (${a} vs ${b}).` : `📉 ${plural(b - a, 'session')} behind ${lm} at this point (${a} vs ${b}) — still time.`;
+}
+/** Fun lines about one person's month. "Average men" is shown to women on their own phone (sex is stored privately). */
+function funLines(uidv, from, to, viewer = me(), salt = 0) {
+  const s = monthStats(uidv, from, to), out = [], self = uidv === dev.meId;
+  if (s.vol > 0) {
+    if (self && pv(uidv).sex === 'f') out.push(`💅 You've lifted ${W.fmt(s.vol, viewer, 0)} this month — that's ${funN(s.vol, FUN_LIFT[FUN_LIFT.length - 1])} (65 kg each). Carry on.`);
+    else { const opts = FUN_LIFT.slice(0, -1).filter(([w]) => s.vol >= w * 0.8);
+    const pick = dailyPick(opts.length ? opts : [FUN_LIFT[FUN_LIFT.length - 2]], salt);
+    out.push(`🏋️ ${self ? "You've" : 'They\'ve'} lifted ${W.fmt(s.vol, viewer, 0)} — about ${funN(s.vol, pick)}.`); }
+  }
+  if (s.km >= 2) { const opts = FUN_CARDIO.filter(([w]) => s.km >= w * 0.3); out.push(`🏃 ${fmtNum(s.km, 1)} km of cardio — ${funN(s.km, dailyPick(opts.length ? opts : [FUN_CARDIO[2]], salt))}.`); }
+  else if (s.cmin >= 20) out.push(`🫀 ${fmtNum(s.cmin)} cardio minutes — ${funN(s.cmin, dailyPick(FUN_MIN.filter(([w]) => s.cmin >= w * 0.5), salt) || FUN_MIN[2])} of sweating.`);
+  if (s.kc >= 200) out.push(`⚡ ≈ ${fmtNum(round10(s.kc))} kcal burned — ${funN(s.kc, dailyPick(FUN_KCAL, salt))}. (A fact, not a menu.)`);
+  if (s.steps >= 20000) out.push(`👟 ${fmtNum(s.steps)} steps — about ${funN(s.steps * 0.75 / 1000, FUN_CARDIO[2])}.`);
+  if (s.prs >= 3) out.push(`🚀 ${plural(s.prs, 'personal record')}. Past ${self ? 'you' : 'them'} is shaking.`);
+  return out;
+}
+/** Roasts are only about training habits — never body, weight or food — and only for people who opted in. */
+function roastsFor(uidv, from, to) {
+  const u = U(uidv); if (!u?.roast) return [];
+  const s = monthStats(uidv, from, to), out = [], name = uidv === dev.meId ? 'You' : u.name, weeks = periodWeeks(from, to).map(w => weekSummary(uidv, w)).filter(x => !x.paused && x.isPast);
+  const t = { ...defaultTargets(), ...(u.targets || {}) };
+  if (s.sets >= 20 && s.legs === 0) out.push(`Leg day? Never heard of her. 0 leg sets this month — your quads have filed a missing person report.`);
+  else if (s.sets >= 30 && s.legs / s.sets < 0.15) out.push(`Upper body: loading complete. Legs: buffering… (${Math.round(100 * s.legs / s.sets)}% of sets).`);
+  const late = s.ss.filter(x => +(x.time || '12').slice(0, 2) >= 21).length;
+  if (late >= 3) out.push(`${plural(late, 'session')} after 9 pm. Gym vampire behaviour 🧛`);
+  const noWu = s.ss.filter(x => x.kind === 'lift' && !x.wu).length;
+  if (s.ss.length >= 4 && noWu / s.ss.length >= 0.7) out.push(`Skipped the warm-up in ${noWu} of ${s.ss.length} sessions. Bold strategy, Cotton.`);
+  const swaps = sum(s.ss.map(x => (x.swaps || []).length));
+  if (swaps >= 5) out.push(`${swaps} exercise swaps this month. Commitment issues?`);
+  if (s.n >= 6 && s.prs === 0) out.push(`${s.n} sessions, 0 personal records. Consistently… the same weights.`);
+  const weeksN = Math.max(1, periodWeeks(from, to).length);
+  if (s.cmin < t.cardio * weeksN * 0.3 && s.n >= 3) out.push(`${fmtNum(s.cmin)} cardio minutes. ${name === 'You' ? 'Your' : name + '\'s'} heart rate barely noticed.`);
+  if (weeks.length >= 2 && weeks.filter(w => w.hit).length / weeks.length < 0.5) out.push(`Hit the weekly target in ${weeks.filter(w => w.hit).length} of ${weeks.length} weeks. The gym membership is crying.`);
+  if (!out.length && s.n >= 4) out.push(`Nothing to roast this month. Honestly annoying.`);
+  return out;
+}
+function monthCard(u) {
+  const from = monthOf(todayISO()) + '-01', lines = funLines(u.id, from, todayISO(), u), pace = paceLine(u.id), roast = dailyPick(roastsFor(u.id, from, todayISO()));
+  if (!lines.length && !pace) return '';
+  return `<section class="card stack month-card"><div class="sec-title"><p class="k">This month so far</p><button class="link small" data-act="recap">Your recap ›</button></div>
+    ${pace ? `<p class="small"><b>${esc(pace)}</b></p>` : ''}
+    ${lines.slice(0, 3).map((l, i) => `<p style="${i === 0 ? 'font:500 1.25rem/1.35 var(--display)' : ''}">${esc(l)}</p>`).join('')}
+    ${roast ? `<p class="note small">🔥 <b>Roast mode:</b> ${esc(roast)}</p>` : ''}</section>`;
+}
+
+/* ---------- 55. Shareable images (Wrapped and My month) ---------- */
+async function shareImage(kind, month, uidv = dev.meId) {
+  try { await document.fonts.ready; } catch (e) {}
+  const W_ = 1080, H_ = 1920, c = document.createElement('canvas'); c.width = W_; c.height = H_;
+  const g = c.getContext('2d'), serif = "'Bodoni Moda', Georgia, serif", sans = "'Hanken Grotesk', system-ui, sans-serif";
+  g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, W_, H_);
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; g.strokeRect(48, 48, W_ - 96, H_ - 96);
+  const text = (s, x, y, font, color = '#fff', align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); };
+  const wrap = (s, x, y, maxW, font, lh, color = '#fff') => { g.font = font; g.fillStyle = color; g.textAlign = 'left'; let line = '', yy = y;
+    for (const w of s.split(' ')) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { g.fillText(line, x, yy); line = w; yy += lh; } else line = t; }
+    if (line) g.fillText(line, x, yy); return yy + lh; };
+  const [from, to] = monthRange(month), done = to < todayISO();
+  text(kind === 'club' ? 'UPLIFT WRAPPED · THE CLUB' : `UPLIFT · ${uname(uidv).toUpperCase()}`, 110, 190, `600 34px ${sans}`, 'rgba(255,255,255,.65)');
+  text(done ? 'final' : 'so far', W_ - 110, 190, `500 34px ${sans}`, 'rgba(255,255,255,.65)', 'right');
+  text(fmtMonth(month), 110, 330, `500 112px ${serif}`);
+  let stats, lines, awards = [];
+  if (kind === 'club') {
+    const w = wrapped(month);
+    stats = [[w.total.n, 'sessions together'], [w.total.prs, 'personal records'], [fmtNum(w.total.cmin), 'cardio minutes'], [w.total.kc ? fmtNum(round10(w.total.kc)) : '—', 'kcal burned (est.)']];
+    lines = w.total.vol ? [`Together: ${W.fmt(w.total.vol, me(), 0)} lifted — about ${funN(w.total.vol, FUN_LIFT.find(([x]) => w.total.vol >= x) || FUN_LIFT[FUN_LIFT.length - 1])}.`] : [];
+    if (w.mvp) awards.push(['🏆 MVP', w.mvp.u.name]); if (w.consistent) awards.push(['🔁 Most consistent', w.consistent.u.name]);
+    if (w.bigPr) awards.push(['🚀 Biggest jump', `${w.bigPr.u.name} · ${EX(w.bigPr.e).name} ${pct(w.bigPr.gain)}`]); if (w.cardio) awards.push(['🫀 Cardio captain', w.cardio.u.name]); if (w.early) awards.push(['🌅 Early bird', w.early.u.name]);
+  } else {
+    const s = monthStats(uidv, from, to);
+    stats = [[s.n, 'sessions'], [s.prs, 'personal records'], [fmtNum(s.cmin), 'cardio minutes'], [s.kc ? fmtNum(round10(s.kc)) : '—', 'kcal burned (est.)']];
+    lines = funLines(uidv, from, to).slice(0, 3);
+  }
+  stats.forEach(([v, l], i) => { const x = 110 + (i % 2) * 450, y = 520 + Math.floor(i / 2) * 230; text(String(v), x, y, `500 120px ${serif}`); text(l, x, y + 56, `500 34px ${sans}`, 'rgba(255,255,255,.7)'); });
+  let y = 1010;
+  lines.forEach(l => { y = wrap(l.replace(/^\S+\s/, ''), 110, y, W_ - 220, `500 46px ${serif}`, 62) + 18; });
+  awards.forEach(([a, b]) => { text(a, 110, y + 10, `700 38px ${sans}`); y = wrap(b, 110, y + 60, W_ - 220, `400 34px ${sans}`, 46, 'rgba(255,255,255,.75)') + 24; });
+  text('Uplift · train together', W_ / 2, H_ - 110, `500 32px ${sans}`, 'rgba(255,255,255,.5)', 'center');
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  const file = new File([blob], `uplift-${kind}-${month}.png`, { type: 'image/png' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Uplift' }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Image saved — post it to your story');
+}
+
+/* ---------- 56. Recomp view & personal-best timeline (Analysis) ---------- */
+function recompCard(uidv, from) {
+  const u = U(uidv), viewer = me(), wSee = canSee(u, 'wt'), mSee = canSee(u, 'meas');
+  const ws = weightSeries(uidv).filter(p => p.date >= from), waist = Object.values(db.meas).filter(m => m.uid === uidv && m.date >= from && num(m.waist) !== null).sort((a, b) => a.date.localeCompare(b.date));
+  const weeks = weeksFrom(from), si = weeks.map(w => { const x = strengthIndex(uidv, addDays(w, 6) > todayISO() ? todayISO() : addDays(w, 6)); return x === null ? null : { x: w, y: +(x * 100).toFixed(1) }; }).filter(Boolean);
+  const dW = ws.length >= 2 ? ws[ws.length - 1].avg / ws[0].avg - 1 : null, dWaist = waist.length >= 2 ? waist[waist.length - 1].waist - waist[0].waist : null, dS = si.length >= 2 ? si[si.length - 1].y - si[0].y : null;
+  let verdict = 'Needs a few weeks of weigh-ins, 2+ waist measurements and some repeated lifts to read the trend.';
+  if (dW !== null && dWaist !== null && dS !== null) {
+    if (dWaist <= -1 && dS >= 2 && Math.abs(dW) < 0.015) verdict = '✅ Classic recomp: the scale is flat, your waist is shrinking and you\'re getting stronger. That\'s fat loss plus muscle.';
+    else if (dWaist <= -1 && dS >= -1) verdict = '✅ Losing fat while holding (or building) strength. Exactly what you want on a cut.';
+    else if (dW < -0.02 && dS < -3) verdict = '⚠️ Weight is dropping but so is strength — eat more protein and slow the cut to about 0.5–1% of body weight a week.';
+    else if (dW > 0.02 && dS >= 3 && (dWaist ?? 0) < 1.5) verdict = '✅ Lean gain: weight and strength rising with your waist roughly steady.';
+    else if (dW > 0.02 && (dWaist ?? 0) >= 1.5 && dS < 2) verdict = '⚠️ Gaining weight and waist without much strength gain — the surplus may be a bit big.';
+    else verdict = '➖ Mixed signals so far. Keep logging — trends get clearer after 4–6 weeks.';
+  }
+  const small = (series, yFmt, msg) => (msg ? emptyChart(msg) : lineChart({ series, height: 130, yFmt, labels: false }));
+  const wChart = wSee === 'none' ? small(null, null, 'Body weight is private.') : ws.length < 2 ? small(null, null, 'Log your weight a few times.') : small([{ name: 'Weight', color: 'var(--ink)', pts: ws.map(p => ({ x: p.date, y: wSee === 'pct' ? +((p.avg / ws[0].avg - 1) * 100).toFixed(2) : +W.out(p.avg, viewer).toFixed(1) })) }], wSee === 'pct' ? x => x.toFixed(1) + '%' : x => fmtNum(x, 1));
+  const mChart = mSee === 'none' ? small(null, null, 'Measurements are private.') : waist.length < 2 ? small(null, null, 'Measure your waist every 2–4 weeks.') : small([{ name: 'Waist', color: 'var(--s1)', pts: waist.map(m => ({ x: m.date, y: mSee === 'pct' ? +((m.waist / waist[0].waist - 1) * 100).toFixed(1) : +L.out(+m.waist, viewer).toFixed(1) })), dots: true }], mSee === 'pct' ? x => x.toFixed(1) + '%' : x => fmtNum(x, 1));
+  const sChart = si.length < 2 ? small(null, null, 'Repeat some lifts to see strength.') : small([{ name: 'Strength', color: 'var(--s2)', pts: si }], x => x.toFixed(0) + '%');
+  return `<section class="card stack" style="grid-column:1/-1"><h3>Recomp view</h3><p class="sub">Weight, waist and strength on the same dates, so you can tell fat loss from muscle gain even when the scale doesn't move.</p>
+    <p class="small"><b>${esc(verdict)}</b></p>
+    <div class="grid3 recomp"><div><p class="tiny muted">Body weight (7-day average${wSee === 'pct' ? ', % change' : ', ' + W.lab(viewer)})</p>${wChart}</div><div><p class="tiny muted">Waist${mSee === 'pct' ? ' (% change)' : ' (' + L.lab(viewer) + ')'}</p>${mChart}</div><div><p class="tiny muted">Strength index (% vs start)</p>${sChart}</div></div></section>`;
+}
+function prTimelineCard(uidv, from) {
+  const viewer = me(), list = prsOf(uidv).list.filter(p => p.date >= from), all = ui.prAll, shown = all ? list : list.slice(0, 15);
+  if (!list.length) return chartCard('Personal bests timeline', '', emptyChart('Records show up once you beat a previous best.'));
+  let lastM = '';
+  return `<section class="card stack"><div class="sec-title"><h3>Personal bests timeline</h3><span class="small muted">${plural(list.length, 'record')}</span></div>
+    <div class="timeline">${shown.map(p => { const m = monthOf(p.date), head = m !== lastM ? `<p class="k" style="margin-top:8px">${esc(fmtMonth(m))}</p>` : ''; lastM = m;
+      return `${head}<div class="li small"><span class="muted" style="width:56px">${esc(fmtShort(p.date))}</span><span class="grow"><b>${esc(EX(p.e).name)}</b> · ${esc(metricLabel(p.e, p.val, exU(viewer, p.e)))}</span><span class="chip good">${p.prev ? pct(p.gain) : 'new'}</span></div>`; }).join('')}</div>
+    ${list.length > 15 ? `<button class="link small" data-act="pr-all">${all ? 'Show less' : `Show all ${list.length}`}</button>` : ''}</section>`;
 }
 
 /* ---------- 18. Charts (hand-built SVG with hover tooltips) ---------- */
@@ -2422,7 +2919,7 @@ function fill(sh, rows) {
 `;
 
 /* ---------- 19. App shell ---------- */
-const TABS = [['today', 'Today'], ['train', 'Train'], ['log', 'Log'], ['plan', 'Plan'], ['goals', 'Goals'], ['club', 'Club'], ['analysis', 'Analysis'], ['compare', 'Compare'], ['me', 'Me']];
+const TABS = [['today', 'Today'], ['train', 'Train'], ['log', 'Log'], ['diet', 'Diet'], ['plan', 'Plan'], ['goals', 'Goals'], ['club', 'Club'], ['analysis', 'Analysis'], ['compare', 'Compare'], ['me', 'Me']];
 const ui = { tab: 'today', coachAll: false, logDate: null, anaUid: null, anaRange: 84, anaEx: null, planView: 'split', libQ: '', libM: '', libEq: '',
   cmp: { mode: 'chart', metric: 'strength', people: null, norm: true, range: 84, ex: '', x: 'sleep', y: 'felt', sp: null }, builder: null };
 let rendering = false, renderAgain = false;
@@ -2441,7 +2938,7 @@ function renderNow() {
   if (!me()) { $('#banner').innerHTML = ''; return renderWho(v); }
   renderBanner();
   setChartWidth(['compare', 'goals'].includes(ui.tab));
-  ({ today: renderToday, train: renderTrain, log: renderLog, plan: renderPlan, goals: renderGoals, club: renderClub, analysis: renderAnalysis, compare: renderCompare, me: renderMe }[ui.tab] || renderToday)(v);
+  ({ today: renderToday, train: renderTrain, log: renderLog, diet: renderDiet, plan: renderPlan, goals: renderGoals, club: renderClub, analysis: renderAnalysis, compare: renderCompare, me: renderMe }[ui.tab] || renderToday)(v);
   const gc = $('#gasCode'); if (gc) gc.textContent = GAS_CODE;
 }
 function renderChrome() {
@@ -2455,7 +2952,9 @@ function renderBanner() {
   const u = me(), b = $('#banner');
   const s = weekSummary(u.id, mondayOf(todayISO())), left = s.effT - s.done;
   const today = dailyOf(u.id, todayISO()), resting = today && today.status !== 'ok' && today.status;
-  if (left > 0 && !resting && left >= s.daysLeft - 1 && ui.tab !== 'train') {
+  const away = onBreak(u.id, todayISO());
+  if (away) b.innerHTML = `<div class="alert"><div><b>${BREAK_REASONS[away.reason]?.[0] || '⏸️'} You're on a break until ${esc(fmtDate(breakEnd(away)))}</b><div class="small muted">No targets, no stakes, streak frozen.</div></div><button class="btn sm" data-act="break-end" data-id="${esc(away.id)}">I'm back</button></div>`;
+  else if (left > 0 && !resting && left >= s.daysLeft - 1 && ui.tab !== 'train') {
     b.innerHTML = `<div class="alert"><div><b>${plural(left, 'session')} left, ${plural(s.daysLeft, 'day')} to go</b><div class="small muted">${left > s.daysLeft ? 'You can\'t fit them all now — do what you can, a sick or travel day lowers the target.' : 'Train today to keep your streak alive.'}</div></div><button class="btn sm primary" data-act="tab" data-tab="train">Train now</button></div>`;
   } else b.innerHTML = '';
 }
@@ -2597,7 +3096,7 @@ function renderToday(v) {
       <div class="row" style="margin-top:10px"><span class="small muted">Not training today?</span>
         <button class="pill" data-act="day-status" data-s="sick" aria-pressed="${d.status === 'sick'}">🤒 Sick day</button>
         <button class="pill" data-act="day-status" data-s="travel" aria-pressed="${d.status === 'travel'}">🧳 Travel day</button>
-        <button class="pill" data-act="day-status" data-s="rough" aria-pressed="${d.status === 'rough'}">🫠 Rough day</button></div>
+        <button class="pill" data-act="day-status" data-s="rough" aria-pressed="${d.status === 'rough'}">🫠 Rough day</button><button class="pill" data-act="break-new">🏝️ Break…</button></div>
     </section>
     <div class="cols">
       <section class="card"><div class="sec-title"><h3>This week's league</h3><button class="link small" data-act="tab" data-tab="club">Club</button></div>
@@ -2607,7 +3106,7 @@ function renderToday(v) {
       </section>
       <section class="card"><div class="sec-title"><h3>Club feed</h3><button class="link small" data-act="tab" data-tab="club">All activity</button></div>${feedHtml(6)}</section>
     </div>
-    ${monthVol > 0 ? `<section class="card"><p class="k">This month so far</p><p style="font:500 1.5rem/1.3 var(--display);margin-top:4px">${esc(funTotal(monthVol, u))}</p><button class="link small" style="margin-top:8px" data-act="recap">See your monthly recap</button></section>` : ''}
+    ${monthCard(u)}
   </div>`;
 }
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
@@ -2753,7 +3252,7 @@ function editSession(id) {
   dev.draft = { ...JSON.parse(JSON.stringify(s)), unit: u.unit || 'kg', started: null, wuList: s.wuList || s.wu || [], cdList: s.cdList || s.cd || [],
     ex: (s.ex || []).map(en => ({ e: en.e, r: en.r || '', ...(en.ss ? { ss: en.ss } : {}), sets: en.sets.map(st => { const k = st.wu ? { k: 'wu' } : st.drop ? { k: 'drop' } : {};
       return EX(en.e).tr === 't' ? { t: String(st.t ?? ''), ...k } : { w: st.w === null || st.w === undefined || st.w === '' ? '' : W.raw(+st.w, exU(u, en.e), 2), r: String(st.r ?? ''), ...k }; }) })),
-    cardio: (s.cardio || []).map(c => ({ ...c })), dur: s.dur ?? '' };
+    cardio: (s.cardio || []).map(c => ({ ...c, ...(c.rkg != null ? { rk: W.raw(c.rkg, exU(me(), c.e)) } : {}) })), dur: s.dur ?? '' };
   persistDev(); ui.tab = 'train'; render(); scrollTo(0, 0);
 }
 function renderLogger(v) {
@@ -2791,11 +3290,14 @@ function renderLogger(v) {
     const fields = CARDIO_FIELDS[c.e] || CARDIO_FIELDS._custom, kg = bodyKg(u.id, d.date), kc = cardioKcal(c, kg);
     const fieldHtml = k => k === 'intensity'
       ? `<label class="fld">Intensity<select data-cf="intensity" data-i="${i}"><option value="">—</option>${INTENSITY.map(v => `<option value="${v}"${c.intensity === v ? ' selected' : ''}>${v[0].toUpperCase() + v.slice(1)}</option>`).join('')}</select></label>`
+      : k === 'rk' ? `<label class="fld">Resistance (${W.lab(exU(u, c.e))})<input type="number" inputmode="decimal" step="any" data-cf="rk" data-i="${i}" value="${esc(c.rk ?? '')}" placeholder="${esc(lastCardio(u.id, c.e)?.rkg != null ? W.raw(lastCardio(u.id, c.e).rkg, exU(u, c.e)) : 'e.g. 10')}"></label>`
       : `<label class="fld">${CARDIO_FIELD_LABEL[k]}<input type="number" inputmode="decimal" step="any" data-cf="${k}" data-i="${i}" value="${esc(c[k] ?? '')}"${k === 'level' ? ' placeholder="e.g. 8"' : ''}></label>`;
     return `<div class="ex-card"><div class="ex-head"><select data-cf="e" data-i="${i}" style="max-width:280px">${cardioOpts.map(x => `<option value="${x.id}"${x.id === c.e ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
       <div class="row" style="gap:6px;flex-wrap:nowrap"><a class="icon-btn" href="${esc(ytLink(EX(c.e).name))}" target="_blank" rel="noopener" title="Watch form">▶</a><button class="icon-btn" data-act="cardio-del" data-i="${i}" aria-label="Remove cardio">✕</button></div></div>
       ${c.e === 'incline_walk' ? `<div class="ex-tip">⛰️ Week ${ws.week}: ${esc(ws.stage.text)}</div>` : ''}
-      ${fields.includes('level') ? '<p class="tiny muted">Resistance level = the number your machine shows as level, resistance or "weight".</p>' : ''}
+      ${fields.includes('level') ? '<p class="tiny muted">Resistance level = the number your machine shows as level or resistance.</p>' : ''}
+      ${fields.includes('rk') ? `<div class="row" style="gap:8px"><span class="tiny muted">Resistance in</span><div class="seg">${['kg', 'lb'].map(v => `<button type="button" data-act="cardio-unit" data-i="${i}" data-v="${v}" aria-pressed="${exUnit(u, c.e) === v}" style="min-height:32px;padding:0 12px">${v}</button>`).join('')}</div></div><p class="tiny muted">The "weight" number on the machine. Pick Intensity if you want a closer calorie estimate.</p>` : ''}
+      ${(() => { const lc = lastCardio(u.id, c.e, d.id); return lc ? `<div class="ex-tip">🕘 Last time (${esc(fmtDate(lc.date))}): ${esc(cardioTxt(lc, u))}</div>` : ''; })()}
       <div class="cardio-row">${fields.map(fieldHtml).join('')}</div>
       <p class="tiny muted" data-kc="${i}">${kc ? `🔥 ${kcalLabel({ lo: Math.max(10, round10(kc * 0.85)), hi: round10(kc * 1.1) })} (estimate)` : kg ? '' : 'Log your body weight once to see calories burned.'}</p></div>`;
   }).join('');
@@ -2852,6 +3354,7 @@ async function saveDraft() {
     const out = { e: c.e, min: +c.min };
     ['speed', 'incline', 'level', 'watts', 'hr', 'dist'].forEach(k => { const v = num(c[k]); if (v !== null) out[k] = v; });
     if (c.intensity) out.intensity = c.intensity;
+    if (num(c.rk) !== null) out.rkg = +W.in(+c.rk, exU(u, c.e)).toFixed(3);
     return out;
   });
   if (!ex.length && !cardio.length && !d.cd.length) return toast('Log at least one set, some cardio or a stretch');
@@ -2948,6 +3451,7 @@ function renderLog(v) {
       <div class="row spread"><button class="icon-btn" data-act="log-day" data-d="-1" aria-label="Previous day">‹</button><div style="text-align:center"><h2>${date === todayISO() ? 'Today' : esc(fmtDate(date))}</h2><input type="date" id="logDate" value="${date}" max="${todayISO()}" style="min-height:32px;width:auto;margin-top:4px"></div><button class="icon-btn" data-act="log-day" data-d="1" ${date >= todayISO() ? 'disabled' : ''} aria-label="Next day">›</button></div>
       <div class="seg" style="align-self:center">${[['ok', 'Normal'], ['sick', '🤒 Sick'], ['travel', '🧳 Travel'], ['rough', '🫠 Rough']].map(([k, l]) => `<button data-act="dl-status" data-s="${k}" aria-pressed="${(d.status || 'ok') === k}">${l}</button>`).join('')}</div>
       ${['sick', 'travel', 'rough'].includes(d.status) ? `<p class="small note">This day is taken off your weekly target and pauses your streak. Goals get an extra day too.${d.status === 'rough' ? ' Friends only see "day off".' : ''}</p>` : ''}
+      <p class="tiny muted">Away for more than a few days? <button class="link" data-act="break-new">🏝️ Take a break</button> instead — no targets, no stakes, streak frozen.</p>
       <div class="grid3">
         <label class="fld"><span>Body weight <span class="muted">${W.lab(u)}</span></span><input type="number" inputmode="decimal" step="any" data-dl="wt" value="${num(d.wt) === null ? '' : W.raw(+d.wt, u, 2)}"></label>
         <label class="fld"><span>Steps <span class="muted">/${fmtNum(t.steps)}</span></span><input type="number" inputmode="numeric" data-dl="steps" value="${esc(d.steps ?? '')}"></label>
@@ -2961,7 +3465,7 @@ function renderLog(v) {
       <p class="tiny muted">Saves as you type. Weigh in first thing in the morning; the app uses a 7-day average so daily swings don't matter.</p>
     </section>
     ${cycleLogCard(date)}
-    ${dietCard(date)}
+    ${dietMini(date)}
     <section class="card stack"><div class="sec-title"><h3>Measurements</h3><span class="small muted">${lastM.date ? 'Last: ' + esc(fmtShort(lastM.date)) : 'Every 2–4 weeks is plenty'}</span></div>
       <div class="grid3">${Object.entries(BODY_METRICS).filter(([k]) => k !== 'wt').map(([k, l]) => `<label class="fld">${l} (${L.lab(u)})<input type="number" inputmode="decimal" step="any" id="m_${k}" placeholder="${lastM[k] ? L.raw(+lastM[k], u) : ''}"></label>`).join('')}
         <label class="fld">Date<input type="date" id="m_date" value="${todayISO()}" max="${todayISO()}"></label></div>
@@ -3231,22 +3735,14 @@ function autoGoalTitle(g, u) {
 function renderClub(v) {
   if (ui.manageUid && U(ui.manageUid) && isAdmin()) return renderManage(v);
   const thisWk = mondayOf(todayISO()), wk = ui.clubWk || thisWk, lg = league(wk), set = settings(), lastWk = addDays(thisWk, -7);
-  const lastLg = league(lastWk).filter(x => sessionsOf(x.u.id).some(s => s.date <= addDays(lastWk, 6)));
+  const lastLg = league(lastWk).filter(x => sessionsOf(x.u.id).some(s => s.date <= addDays(lastWk, 6)) && !x.s.paused);
   const month = monthOf(todayISO()), gg = Object.values(db.groupGoals).find(g => g.month === month);
   const ch = Object.values(db.challenges).find(c => c.week === thisWk);
   const ledger = Object.values(db.weekT).length ? stakesLedger() : [];
   const ggPer = gg ? groupTotal(gg.metric, month + '-01', todayISO(), true) : null;
   v.innerHTML = `<div class="stack">
-    <section class="card stack"><div class="sec-title"><h2>Weekly league</h2>
-      <div class="row"><button class="icon-btn" data-act="club-wk" data-d="-7" aria-label="Previous week">‹</button><span class="small"><b>${wk === thisWk ? 'This week' : wk === lastWk ? 'Last week' : 'Week of ' + esc(fmtShort(wk))}</b></span><button class="icon-btn" data-act="club-wk" data-d="7" ${wk >= thisWk ? 'disabled' : ''} aria-label="Next week">›</button></div></div>
-      <div class="table-wrap"><table><thead><tr><th>#</th><th>Member</th><th class="r">Sessions</th><th class="r">Train /40</th><th class="r">Cardio /15</th><th class="r">Steps /15</th><th class="r">Protein /15</th><th class="r">Records /10</th><th class="r">Log /5</th><th class="r">Total</th></tr></thead><tbody>
-        ${lg.map((x, i) => `<tr><td><span class="rank ${i === 0 && x.s.total > 0 ? 'first' : ''}">${i + 1}</span></td><td><span class="row" style="flex-wrap:nowrap;gap:8px">${avatar(x.u)}${esc(x.u.name)}</span></td>
-          <td class="r">${x.s.done}/${x.s.effT}${x.s.off ? ' <span class="tiny muted">(' + x.s.off + ' off)</span>' : ''}</td>${['train', 'cardio', 'steps', 'prot', 'prs', 'log'].map(k => `<td class="r">${fmtNum(x.s.pts[k], 1)}</td>`).join('')}<td class="r"><b>${fmtNum(x.s.total)}</b></td></tr>`).join('')}</tbody></table></div>
-      <details class="box"><summary>How points work (and why it's fair)</summary><div class="small stack" style="gap:6px">
-        <p>Everyone is scored against <b>their own targets</b>, never against each other's numbers — so it doesn't matter who lifts heavier, weighs more, or started earlier.</p>
-        <p><b>Train 40:</b> sessions done ÷ your weekly target. <b>Cardio 15:</b> minutes ÷ your weekly cardio target. <b>Steps 15</b> and <b>Protein 15:</b> share of days you hit your own target. <b>Records 10:</b> 2.5 per personal record (beating your own best). <b>Log 5:</b> days you logged anything.</p>
-        <p>Targets lock on Monday. Sick and travel days shrink that week's targets so you aren't punished for being ill.</p></div></details>
-    </section>
+    ${pendingBreaksHtml()}
+    ${leaderboardCard()}
     <div class="cols">
       <section class="card stack"><h3>Stakes</h3>
         ${set.stakes?.on ? `<p class="small">Last place each week: <b>${esc(set.stakes.text || 'buys the chai')}</b></p>
@@ -3266,10 +3762,7 @@ function renderClub(v) {
       <textarea id="annText" maxlength="280" placeholder="e.g. Gym closed Sunday · New challenge starts Monday">${esc(set.announce?.text || '')}</textarea>
       <div class="row"><button class="btn sm primary" data-act="ann-post">Post to everyone</button>${set.announce?.text ? '<button class="btn sm ghost" data-act="ann-clear">Remove</button>' : ''}</div><p class="tiny muted">Shows at the top of everyone's Today screen until they dismiss it.</p></section>` : ''}
     <div class="cols">
-      <section class="card stack"><div class="sec-title"><h3>Season · ${esc(fmtMonth(ui.seasonM || monthOf(todayISO())))}</h3>
-        <div class="row"><button class="icon-btn" data-act="season-m" data-d="-1" aria-label="Previous month">‹</button><button class="icon-btn" data-act="season-m" data-d="1" ${(ui.seasonM || monthOf(todayISO())) >= monthOf(todayISO()) ? 'disabled' : ''} aria-label="Next month">›</button></div></div>
-        ${(() => { const t = seasonTable(ui.seasonM || monthOf(todayISO())); return `<div class="list">${t.rows.map((r, i) => `<div class="li"><span class="rank ${i === 0 && r.total > 0 ? 'first' : ''}">${i + 1}</span>${avatar(r.u)}<span class="grow">${esc(r.u.name)}<br><span class="tiny muted">best week ${fmtNum(r.best)} · ${r.weeks}/${t.weeks.length} weeks</span></span><b class="num">${fmtNum(r.total)}</b></div>`).join('')}</div>`; })()}
-        <p class="tiny muted">Weekly league points added up for the month. The winner of each finished month gets the 👑 Season Champion badge.</p></section>
+      ${hallOfFameCard() || `<section class="card stack"><h3>🏛️ Hall of Fame</h3><p class="small muted">Each finished month's champion, Iron Attendance and Rookie land here — plus the ${SEASON_YEAR_START} season winners.</p></section>`}
       <section class="card stack"><h3>🎁 Monthly Wrapped</h3><p class="small muted">The club's month in one card: MVP, most consistent, biggest jump, cardio captain and early bird — plus your own recap.</p>
         <div class="row"><button class="btn sm primary" data-act="wrapped" data-m="${monthOf(todayISO())}">This month so far</button><button class="btn sm ghost" data-act="wrapped" data-m="${addMonths(monthOf(todayISO()) + '-01', -1).slice(0, 7)}">Last month</button></div></section>
     </div>
@@ -3282,7 +3775,7 @@ function renderClub(v) {
     <div class="cols">
       <section class="card"><h3>Activity</h3>${feedHtml(ui.feedAll ? 80 : 12)}<button class="link small" style="margin-top:8px" data-act="feed-all">${ui.feedAll ? 'Show less' : 'Show more'}</button></section>
       <section class="card stack"><div class="sec-title"><h3>Members (${users().length})</h3>${!dev.syncUrl || isAdmin() ? '<button class="btn sm" data-act="add-member">＋ Add member</button>' : ''}</div>
-        <div class="list">${users().map(u => { const lv = levelOf(xpOf(u.id)), st = streakOf(u.id); return `<div class="li">${avatar(u)}<span class="grow"><b>${esc(u.name)}</b>${set.organiser === u.id ? ' <span class="chip">Organiser</span>' : ''}<br><span class="tiny muted">Level ${lv.level} ${esc(lv.title)} · ${st.cur}-week streak · ${esc(userSplit(u).name)}</span></span>${isAdmin() ? `<button class="btn xs" data-act="manage" data-id="${esc(u.id)}">Manage</button>` : ''}</div>`; }).join('')}</div>
+        <div class="list">${users().map(u => { const lv = levelOf(xpOf(u.id)), st = streakOf(u.id); return `<div class="li">${avatar(u)}<span class="grow"><b>${esc(u.name)}</b>${set.organiser === u.id ? ' <span class="chip">Organiser</span>' : ''}${(() => { const b = onBreak(u.id, todayISO()); return b ? ` <span class="chip">${BREAK_REASONS[b.reason]?.[0] || '⏸️'} on a break until ${esc(fmtShort(breakEnd(b)))}</span>` : ''; })()}<br><span class="tiny muted">Level ${lv.level} ${esc(lv.title)} · ${st.cur}-week streak · ${esc(userSplit(u).name)}</span></span>${isAdmin() ? `<button class="btn xs" data-act="manage" data-id="${esc(u.id)}">Manage</button>` : ''}</div>`; }).join('')}</div>
         <p class="tiny muted">New friends can join from their own phone: open the app, enter the Web App URL and club passcode, then "I'm new". There's no limit on members.</p>
         <button class="btn sm ghost" data-act="recap">Monthly recap</button></section>
     </div>
@@ -3294,7 +3787,7 @@ function stakesLedger() {
   const first = allSessions()[0]?.date; if (!first) return out;
   for (let wk = mondayOf(first < (set.stakes.since || first) ? set.stakes.since : first); wk < thisWk; wk = addDays(wk, 7)) {
     if (set.stakes.since && wk < mondayOf(set.stakes.since)) continue;
-    const lg = league(wk).filter(x => (x.u.created || '').slice(0, 10) <= addDays(wk, 6));
+    const lg = league(wk).filter(x => firstWeek(x.u.id) <= wk && !x.s.paused);
     if (lg.length < 2) continue;
     const loser = lg[lg.length - 1];
     out.push({ wk, uid: loser.u.id, paid: !!set.paid?.[wk + '|' + loser.u.id] });
@@ -3325,6 +3818,8 @@ function renderManage(v) {
       ${dd.length ? `<div class="list">${lim(dd).map(d => `<div class="li"><span class="grow"><b>${esc(fmtDate(d.date))}</b><br><span class="tiny muted">${esc(dSum(d)) || 'Only an energy or soreness rating'}</span></span><button class="btn xs danger" data-act="clear-daily" data-id="${esc(d.id)}">Clear</button></div>`).join('')}</div>${more(dd, 'days')}` : '<p class="small muted">No daily logs.</p>'}</section>
     <section class="card"><div class="sec-title"><h3>Measurements (${mm.length})</h3></div>
       ${mm.length ? `<div class="list">${mm.map(m => `<div class="li"><span class="grow"><b>${esc(fmtDate(m.date))}</b><br><span class="tiny muted">${Object.entries(BODY_METRICS).filter(([k]) => k !== 'wt' && num(m[k]) !== null).map(([k, l]) => `${l} ${L.raw(+m[k], viewer)} ${L.lab(viewer)}`).join(' · ')}</span></span><button class="btn xs danger" data-act="clear-meas" data-id="${esc(m.id)}">Delete</button></div>`).join('')}</div>` : '<p class="small muted">No measurements.</p>'}</section>
+    <section class="card"><div class="sec-title"><h3>Breaks (${breaksOf(u.id).length})</h3><button class="btn xs" data-act="break-new" data-uid="${esc(u.id)}">＋ Add a break</button></div>
+      ${breaksOf(u.id).length ? `<div class="list">${[...breaksOf(u.id)].reverse().map(b => `<div class="li"><span class="grow"><b>${esc(breakLabel(b))}</b> · ${plural(breakLen(b), 'day')}${breakPending(b) ? ' <span class="chip">needs your OK</span>' : ''}<br><span class="tiny muted">${esc(BREAK_REASONS[b.reason]?.[1] || 'Other')}</span></span>${breakPending(b) ? `<button class="btn xs primary" data-act="break-ok" data-id="${esc(b.id)}">Approve</button>` : ''}<button class="btn xs ghost" data-act="break-edit" data-id="${esc(b.id)}" data-uid="${esc(u.id)}">Edit</button><button class="btn xs danger" data-act="del-rec" data-c="notes" data-id="${esc(b.id)}">Delete</button></div>`).join('')}</div>` : '<p class="small muted">No breaks.</p>'}</section>
     <section class="card"><div class="sec-title"><h3>Goals (${gg.length})</h3></div>
       ${gg.length ? `<div class="list">${gg.map(g => `<div class="li"><span class="grow"><b>${esc(goalTitle(g))}</b><br><span class="tiny muted">${g.h}-month · ${esc(g.status)}</span></span><button class="btn xs danger" data-act="del-rec" data-c="goals" data-id="${esc(g.id)}">Delete</button></div>`).join('')}</div>` : '<p class="small muted">No goals.</p>'}</section>
   </div>`;
@@ -3337,7 +3832,8 @@ function canSee(u, field) {
   const s = u.share || {};
   if (field === 'wt') return s.wt === 'kg' ? 'full' : s.wt === 'hide' ? 'none' : 'pct';
   if (field === 'meas') return s.meas === 'show' ? 'full' : s.meas === 'hide' ? 'none' : 'pct';
-  if (field === 'food') return s.food === 'hide' ? 'none' : 'full';
+  if (field === 'food') return s.food === 'show' ? 'full' : 'none';          // what they ate, calories, macros (private by default)
+  if (field === 'foodhit') return s.food === 'hide' ? 'none' : 'full';      // only whether they hit their protein target
   if (field === 'kcal') return s.wt === 'hide' ? 'none' : 'full';
   return 'full';
 }
@@ -3393,7 +3889,7 @@ function renderAnalysis(v) {
   const measChart = mSee === 'none' ? emptyChart(`${u.name} keeps measurements private.`) : lineChart({ series: mKeys.map((k, i) => { const pts = meas.filter(m => num(m[k]) !== null); const b = +pts[0][k];
     return { name: BODY_METRICS[k], color: SERIES[i], pts: pts.map(m => ({ x: m.date, y: mSee === 'pct' ? +((m[k] / b - 1) * 100).toFixed(1) : +L.out(+m[k], viewer).toFixed(1) })) }; }), yFmt: v2 => mSee === 'pct' ? v2.toFixed(1) + '%' : fmtNum(v2, 1), yLab: 'Measurements' });
   const fSee = canSee(u, 'food');
-  const habitSeries = [['Protein days', 'protDays', 'var(--s1)'], ['Step days', 'stepDays', 'var(--s2)'], ['Sleep nights', 'sleepDays', 'var(--s3)']].filter(x => fSee === 'full' || x[1] !== 'protDays')
+  const habitSeries = [['Protein days', 'protDays', 'var(--s1)'], ['Step days', 'stepDays', 'var(--s2)'], ['Sleep nights', 'sleepDays', 'var(--s3)']].filter(x => canSee(u, 'foodhit') === 'full' || x[1] !== 'protDays')
     .map(([n, k, c]) => ({ name: n, color: c, pts: weeks.map(w => { const s = weekSummary(uidv, w); return s.active ? { x: w, y: Math.round(100 * s[k] / s.active) } : null; }).filter(Boolean) }));
   const kcalPts = fSee === 'full' ? weeks.map(w => { const v2 = weekDays(w).map(d => num(dailyOf(uidv, d)?.kcal)).filter(x => x !== null); return v2.length ? { x: w, y: Math.round(avg(v2)) } : null; }).filter(Boolean) : [];
   const sleepFeel = ss.filter(s => s.felt).map(s => { const sl = num(dailyOf(uidv, s.date)?.sleep); return sl === null ? null : { x: sl, y: +s.felt, tip: `${s.name}, ${fmtShort(s.date)}` }; }).filter(Boolean);
@@ -3439,12 +3935,14 @@ function renderAnalysis(v) {
       ${kcalPts.length ? chartCard('Calories', 'Average logged calories per day, by week.', lineChart({ series: [{ name: 'Calories', color: 'var(--ink)', pts: kcalPts }], yFmt: v2 => fmtNum(v2), yLab: 'Calories' })) : ''}
       ${chartCard('Sleep vs how sessions felt', 'Each dot is a session. Dashed line: overall trend.', scatterChart({ series: [{ name: '', color: 'var(--ink)', pts: sleepFeel }], xLab: 'Sleep (h)', yLab: 'Feel (1–5)', height: 230 }))}
       ${cycleAnalysis(uidv)}
+      ${recompCard(uidv, from)}
       ${chartCard('Best time to train', bestB ? `Your sessions feel best in the ${bestB.label.split(' (')[0].toLowerCase()} (${fmtNum(bestB.v, 1)}/5 over ${bestB.n} sessions).` : 'Needs 3+ rated sessions in a time slot.', barChart({ bars: buckets.map(b => ({ label: b.label.split(' (')[0], v: b.v, tip: b.tip })), yFmt: v2 => fmtNum(v2, 1) }))}
     </div>
     <section class="card"><div class="sec-title"><h3>Personal record wall</h3><span class="small muted">${wall.length} exercises</span></div>
       ${wall.length ? `<div class="table-wrap"><table><thead><tr><th>Exercise</th><th class="r">Best</th><th>Set</th><th class="r">vs first time</th><th class="r">Sessions</th><th>Date</th></tr></thead><tbody>
         ${wall.map(r => { const bs = r.best.entry.sets.reduce((a, s) => (exMetricSet(r.e, s) > exMetricSet(r.e, a) ? s : a), r.best.entry.sets[0]); return `<tr><td>${esc(EX(r.e).name)}</td><td class="r">${esc(metricLabel(r.e, r.best.metric, exU(viewer, r.e)).replace(' est. 1-rep max', ''))}</td><td class="small muted">${EX(r.e).tr === 't' ? bs.t + ' s' : (bs.w ? W.fmt(+bs.w, exU(viewer, r.e)) + ' × ' : '') + bs.r}</td><td class="r ${r.best.metric > r.base ? 'good' : ''}">${pct(r.best.metric / r.base - 1)}</td><td class="r">${r.n}</td><td>${esc(fmtShort(r.best.date))}</td></tr>`; }).join('')}</tbody></table></div>`
       : '<p class="small muted">Records appear after you\'ve done an exercise twice.</p>'}</section>
+    ${prTimelineCard(uidv, from)}
     <div><button class="btn" data-act="recap">Monthly recap</button></div>
   </div>`;
 }
@@ -3457,7 +3955,7 @@ const CMP = {
   sessions: { label: 'Sessions per week', f: (u, w, end, norm) => { const s = weekSummary(u.id, w); return norm ? (s.effT ? Math.min(150, 100 * s.done / s.effT) : null) : s.done; }, normLab: '% of own target' },
   cardio: { label: 'Cardio minutes per week', f: (u, w, end, norm) => { const s = weekSummary(u.id, w); return norm ? (s.effCardio ? 100 * s.cmin / s.effCardio : null) : s.cmin; }, normLab: '% of own target' },
   steps: { label: 'Average daily steps', f: (u, w, end, norm) => { const v = weekDays(w).map(d => num(dailyOf(u.id, d)?.steps)).filter(x => x !== null); if (!v.length) return null; return norm ? 100 * avg(v) / ({ ...defaultTargets(), ...(u.targets || {}) }).steps : avg(v); }, normLab: '% of own target' },
-  protein: { label: 'Protein target hit rate', fair: true, unit: '%', f: (u, w) => { const s = weekSummary(u.id, w); return s.active ? 100 * s.protDays / s.active : null; }, privacy: 'food' },
+  protein: { label: 'Protein target hit rate', fair: true, unit: '%', f: (u, w) => { const s = weekSummary(u.id, w); return s.active ? 100 * s.protDays / s.active : null; }, privacy: 'foodhit' },
   sleep: { label: 'Average sleep', f: (u, w, end, norm) => { const v = weekDays(w).map(d => num(dailyOf(u.id, d)?.sleep)).filter(x => x !== null); if (!v.length) return null; return norm ? 100 * avg(v) / ({ ...defaultTargets(), ...(u.targets || {}) }).sleep : avg(v); }, normLab: '% of own target' },
   weight: { label: 'Body weight', privacy: 'wt', f: (u, w, end, norm, viewer) => { const s = weightSeries(u.id).filter(p => p.date <= end); if (!s.length) return null; return norm ? (s[s.length - 1].avg / s[0].avg - 1) * 100 : W.out(s[s.length - 1].avg, viewer); }, normLab: '% change from start' },
   waist: { label: 'Waist', privacy: 'meas', f: (u, w, end, norm, viewer) => { const m = Object.values(db.meas).filter(r => r.uid === u.id && r.date <= end && num(r.waist) !== null).sort((a, b) => a.date.localeCompare(b.date)); if (!m.length) return null; return norm ? (m[m.length - 1].waist / m[0].waist - 1) * 100 : L.out(+m[m.length - 1].waist, viewer); }, normLab: '% change from start' },
@@ -3470,7 +3968,7 @@ const VARS = {
   steps: { label: 'Steps', d: (u, d) => num(dailyOf(u, d)?.steps) },
   prot: { label: 'Protein (g)', d: (u, d) => num(dailyOf(u, d)?.prot), privacy: 'food' },
   kcal: { label: 'Calories', d: (u, d) => num(dailyOf(u, d)?.kcal), privacy: 'food' },
-  water: { label: 'Water (L)', d: (u, d) => num(dailyOf(u, d)?.water), privacy: 'food' },
+  water: { label: 'Water (L)', d: (u, d) => num(dailyOf(u, d)?.water) },
   energy: { label: 'Energy (1–5)', d: (u, d) => num(dailyOf(u, d)?.energy) },
   sore: { label: 'Soreness (1–5)', d: (u, d) => num(dailyOf(u, d)?.sore) },
   felt: { label: 'Session feel (1–5)', d: (u, d) => { const x = sessionsOf(u).filter(s => s.date === d && s.felt); return x.length ? avg(x.map(s => +s.felt)) : null; } },
@@ -3564,13 +4062,17 @@ function renderMe(v) {
       <h4 style="margin-top:6px">What friends can see</h4>
       <div class="grid3"><label class="fld">Body weight<select id="shWt">${opt('kg', sh.wt, 'Exact weight')}${opt('pct', sh.wt || 'pct', '% change only')}${opt('hide', sh.wt, 'Hidden')}</select></label>
         <label class="fld">Measurements<select id="shMeas">${opt('show', sh.meas, 'Exact')}${opt('pct', sh.meas || 'pct', '% change only')}${opt('hide', sh.meas, 'Hidden')}</select></label>
-        <label class="fld">Protein & calories<select id="shFood">${opt('show', sh.food || 'show', 'Visible')}${opt('hide', sh.food, 'Hidden')}</select></label></div>
+        <label class="fld">Diet & food<select id="shFood">${opt('hit', sh.food || 'hit', 'Only ✓ protein hit')}${opt('show', sh.food, 'Everything')}${opt('hide', sh.food, 'Nothing')}</select></label></div>
       <p class="tiny muted">Hidden means hidden inside the app. Everything is still stored in the club's Google Sheet, which the organiser can open.</p>
       <div><button class="btn primary" data-act="profile-save">Save profile</button></div>
     </section>
     <section class="card stack"><div class="sec-title"><h3>Trophy case</h3><span class="chip solid">${Object.keys(got).length} / ${BADGES.length}</span></div>
       <div class="badges">${BADGES.map(b => got[b.id] ? `<div class="badge on"><span class="ico">${b.ico}</span><b>${esc(b.name)}</b><p>${esc(b.desc)}</p><span class="when">${esc(fmtLong(got[b.id]))}</span></div>`
         : `<div class="badge"><span class="ico">${b.ico}</span><b>${esc(b.name)}</b><p>${esc(b.desc)}</p></div>`).join('')}</div></section>
+    ${breaksCard(u)}
+    <section class="card stack"><h3>🔥 Roast mode</h3>
+      <label class="check"><input type="checkbox" id="roastOn" ${u.roast ? 'checked' : ''}>Roast me in my monthly card and the club Wrapped</label>
+      <p class="tiny muted">Off by default. Roasts are only about training habits (skipped leg day, late-night sessions, warm-ups) — never your body, weight or food. Everyone in the club can see the Wrapped roasts.</p></section>
     ${cyclePrivateSettings()}
     ${dataSyncHtml()}
   </div>`;
@@ -3616,11 +4118,13 @@ async function showRecap(uidv = dev.meId, month = monthOf(todayISO())) {
   const prev = addMonths(from, -1).slice(0, 7), next = addMonths(from, 1).slice(0, 7);
   const r = await openModal(`<div class="recap"><div class="row spread"><p class="k" style="color:inherit;opacity:.7">Monthly recap · ${esc(u.name)}</p><span class="small" style="opacity:.7">Uplift</span></div><h2>${esc(fmtMonth(month))}</h2>
       <div class="rg"><div><b>${counted.length}</b><span>sessions</span></div><div><b>${prs.length}</b><span>personal records</span></div><div><b>${fmtNum(cmin)}</b><span>cardio minutes</span></div><div><b>${bestWk ? fmtNum(bestWk.s.total) : '—'}</b><span>best league week (points)</span></div></div>
-      ${vol ? `<p style="font:500 1.15rem/1.35 var(--display)">${esc(funTotal(vol, viewer))}</p>` : ''}
+      ${funLines(uidv, from, to, viewer).slice(0, 4).map((l, i) => `<p style="${i === 0 ? 'font:500 1.15rem/1.35 var(--display)' : ''}" class="${i ? 'small' : ''}">${esc(l)}</p>`).join('')}
+      ${roastsFor(uidv, from, to).slice(0, 2).map(r => `<p class="small">🔥 ${esc(r)}</p>`).join('')}
       ${topPr ? `<p class="small">Biggest jump: <b>${esc(EX(topPr.e).name)}</b> ${pct(topPr.gain)}</p>` : ''}
       ${badges.length ? `<p class="small">New badges: ${badges.map(b => b.ico + ' ' + esc(b.name)).join(' · ')}</p>` : ''}</div>
     <div class="acts"><button class="btn ghost" data-modal="prev">‹ ${esc(fmtMonth(prev))}</button>${next <= monthOf(todayISO()) ? `<button class="btn ghost" data-modal="next">${esc(fmtMonth(next))} ›</button>` : ''}
-      <a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn primary" data-modal="cancel">Close</button></div>`);
+      <button class="btn" data-modal="img">📸 Share image</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn primary" data-modal="cancel">Close</button></div>`);
+  if (r === 'img') { await shareImage('me', month, uidv); return showRecap(uidv, month); }
   if (r === 'prev') return showRecap(uidv, prev);
   if (r === 'next') return showRecap(uidv, next);
 }
@@ -3848,6 +4352,8 @@ function setHash(tab) { try { history.replaceState(null, '', '#' + tab); } catch
 
 /* ---------- 34. Actions ---------- */
 let installEvent = null;
+/** Which day food actions apply to: the day open on the Diet or Log tab, else today. */
+const foodDate = () => (ui.tab === 'diet' ? ui.dietDate || todayISO() : ui.tab === 'log' ? ui.logDate || todayISO() : todayISO());
 const A = {
   tab: el => { ui.tab = el.dataset.tab; setHash(ui.tab); render(); scrollTo(0, 0); },
   theme: () => { dev.theme = { auto: 'dark', dark: 'light', light: 'auto' }[dev.theme] || 'auto'; persistDev(); applyTheme(); render(); toast('Theme: ' + dev.theme); },
@@ -3917,6 +4423,13 @@ const A = {
     en.sets.forEach(st => { if (num(st.w) !== null) st.w = W.raw(W.in(+st.w, from), to); });
     persistDev(); render(); toast(`${EX(en.e).name}: weights in ${el.dataset.v} from now on`);
   },
+  'cardio-unit': el => {
+    const u = me(), c = dev.draft.cardio[+el.dataset.i], from = exU(u, c.e), key = u.id + '|' + c.e, n = db.notes[key] || {};
+    if (exUnit(u, c.e) === el.dataset.v) return;
+    put('notes', { ...n, id: key, uid: u.id, e: c.e, unit: el.dataset.v });
+    if (num(c.rk) !== null) c.rk = W.raw(W.in(+c.rk, from), exU(u, c.e));
+    persistDev(); render(); toast(`${EX(c.e).name}: resistance in ${el.dataset.v} from now on`);
+  },
   manage: el => { ui.manageUid = el.dataset.id; ui.manageAll = false; render(); scrollTo(0, 0); },
   'manage-close': () => { ui.manageUid = null; render(); },
   'manage-all': () => { ui.manageAll = true; render(); },
@@ -3944,9 +4457,27 @@ const A = {
   'ss-unlink': el => { const ex = dev.draft.ex, L = ex[+el.dataset.i].ss; delete ex[+el.dataset.i].ss; const rest = ex.filter(x => x.ss === L); if (rest.length < 2) rest.forEach(x => delete x.ss); persistDev(); render(); },
   'ex-history': el => historyDialog(el.dataset.e),
   'diet-plan': () => dietDialog(),
-  'food-search': () => foodPicker(ui.tab === 'log' ? ui.logDate || todayISO() : todayISO()),
+  'food-search': el => foodPicker(foodDate(), el.dataset.m || null),
   'quick-weigh': () => { const v = num($('#qWeigh')?.value); if (v === null) return toast('Enter your weight'); setDaily(todayISO(), { wt: +W.in(v, me()).toFixed(3) }); render(); toast('Weigh-in saved'); },
-  water: el => { const d = dailyOf(dev.meId, todayISO()) || {}; setDaily(todayISO(), { water: +((num(d.water) || 0) + +el.dataset.v).toFixed(2) }); render(); },
+  water: el => { const date = el.dataset.date || todayISO(), d = dailyOf(dev.meId, date) || {}; setDaily(date, { water: +((num(d.water) || 0) + +el.dataset.v).toFixed(2) }); render(); },
+  'diet-date': el => { const d = addDays(ui.dietDate || todayISO(), +el.dataset.d); ui.dietDate = d > todayISO() ? todayISO() : d; render(); },
+  'eat-out': () => eatOutDialog(foodDate()),
+  'meal-save': el => saveMealDialog(foodDate(), el.dataset.m),
+  'meal-add': el => { const ml = db.foods[el.dataset.id]; if (!ml) return; const date = foodDate(); logFoods(date, ml.items, date === todayISO() ? null : ml.slot); render(); toast(`${ml.name} added`); },
+  'meal-forget': async el => { const ml = db.foods[el.dataset.id]; if (ml && await confirmDialog({ title: `Remove "${ml.name}"?`, body: 'Only the saved shortcut is removed — food you already logged stays.', ok: 'Remove' })) { put('foods', { ...ml, gone: true }); render(); } },
+  'meal-yday': el => { const date = foodDate(), y = dailyOf(dev.meId, addDays(date, -1))?.foods || [], m = el.dataset.m;
+    const items = m === 'all' ? y : y.filter(f => foodSlot(f) === m); if (!items.length) return;
+    if (m === 'all') MEALS.forEach(([k]) => { const xs = items.filter(f => foodSlot(f) === k); if (xs.length) logFoods(date, xs, k); }); else logFoods(date, items, m);
+    render(); toast(`Copied ${plural(items.length, 'item')} from yesterday`); },
+  'break-new': el => breakDialog(null, el.dataset.uid),
+  'break-edit': el => breakDialog(el.dataset.id, el.dataset.uid || db.notes[el.dataset.id]?.uid),
+  'break-end': el => endBreak(el.dataset.id || el.dataset.idx),
+  'break-ok': el => { const b = db.notes[el.dataset.id]; if (!b || !isAdmin()) return; put('notes', { ...b, okTo: b.to }); render(); toast(`Approved ${uname(b.uid)}'s break`); },
+  'lb-mode': el => { ui.lbMode = el.dataset.v; render(); },
+  'lb-year': el => { const now = +todayISO().slice(0, 4), y = (ui.lbYear || now) + +el.dataset.d; ui.lbYear = Math.min(now, Math.max(2020, y)); render(); },
+  'hof-all': () => { ui.hofAll = !ui.hofAll; render(); },
+  'pr-all': () => { ui.prAll = !ui.prAll; render(); },
+  'roast-toggle': el => { put('users', { ...me(), roast: !!el.checked }); render(); toast(el.checked ? '🔥 Roast mode on. Brace yourself.' : 'Roast mode off'); },
   'ann-post': () => { const text = ($('#annText')?.value || '').trim(); if (!text) return toast('Write something first'); putSettings({ announce: { text, at: nowISO(), by: dev.meId } }); render(); toast('Posted to everyone'); },
   'ann-clear': () => { putSettings({ announce: null }); render(); toast('Announcement removed'); },
   'ann-dismiss': () => { dev.annSeen = settings().announce?.at; persistDev(); render(); },
@@ -3967,17 +4498,22 @@ const A = {
   'log-goto': el => { ui.logDate = el.dataset.d; render(); scrollTo(0, 0); },
   'dl-status': el => { setDaily(ui.logDate || todayISO(), { status: el.dataset.s }); render(); },
   'dl-lvl': el => { const date = ui.logDate || todayISO(), d = dailyOf(dev.meId, date) || {}; setDaily(date, { [el.dataset.k]: +d[el.dataset.k] === +el.dataset.v ? null : +el.dataset.v }); render(); },
-  food: el => { addFood(ui.tab === 'log' ? ui.logDate || todayISO() : todayISO(), el.dataset.id); render(); },
-  'food-del': el => { const date = ui.logDate || todayISO(), d = dailyOf(dev.meId, date) || {}, foods = [...(d.foods || [])], [f] = foods.splice(+el.dataset.i, 1);
+  food: el => { addFood(foodDate(), el.dataset.id); render(); },
+  'food-del': el => { const date = el.dataset.date || foodDate(), d = dailyOf(dev.meId, date) || {}, foods = [...(d.foods || [])], [f] = foods.splice(+el.dataset.i, 1);
     if (f) setDaily(date, { foods, prot: Math.max(0, +((num(d.prot) || 0) - f.p).toFixed(1)), kcal: Math.max(0, Math.round((num(d.kcal) || 0) - f.k)) }); render(); },
-  'food-new': async () => {
+  'food-new': async el => {
+    const slot = el?.dataset?.m || null, date = el?.dataset?.date || foodDate();
     modalValidate = () => { if (!$('#fName').value.trim() || num($('#fP').value) === null) { toast('Enter a name and the protein'); return false; } return true; };
     const r = await openModal(`<h3>Custom food</h3><label class="fld">Name<input type="text" id="fName" maxlength="40" placeholder="e.g. Mom's chicken curry"></label><label class="fld">Serving<input type="text" id="fUnit" maxlength="30" placeholder="e.g. 1 bowl"></label>
-      <div class="grid2"><label class="fld">Protein (g)<input type="number" id="fP" step="any"></label><label class="fld">Calories (kcal)<input type="number" id="fK" step="any"></label></div><label class="check"><input type="checkbox" id="fShare">Share with the club</label>
+      <div class="grid2"><label class="fld">Protein (g)<input type="number" id="fP" step="any"></label><label class="fld">Calories (kcal)<input type="number" id="fK" step="any"></label>
+        <label class="fld">Carbs (g, optional)<input type="number" id="fC" step="any"></label><label class="fld">Fat (g, optional)<input type="number" id="fF" step="any"></label></div>
+      <label class="fld">Type<select id="fT"><option value="">Not sure</option><option value="vg">Vegan</option><option value="v">Vegetarian</option><option value="e">Has egg</option><option value="n">Meat or fish</option></select></label>
+      <label class="check"><input type="checkbox" id="fShare">Share with the club</label>
       <div class="acts"><button class="btn ghost" data-modal="cancel">Cancel</button><button class="btn primary" data-modal="ok">Save & add</button></div>`, '#fName');
     if (r !== 'ok') return;
-    const f = put('foods', { id: uid('f'), owner: dev.meId, name: $('#fName').value.trim(), unit: $('#fUnit').value.trim(), p: +$('#fP').value, k: num($('#fK').value) || 0, shared: $('#fShare').checked });
-    A.food({ dataset: { id: f.id } });
+    const f = put('foods', { id: uid('f'), owner: dev.meId, name: $('#fName').value.trim(), unit: $('#fUnit').value.trim(), p: +$('#fP').value, k: num($('#fK').value) || 0,
+      ...(num($('#fC').value) !== null ? { c: +$('#fC').value } : {}), ...(num($('#fF').value) !== null ? { f: +$('#fF').value } : {}), ...($('#fT').value ? { t: $('#fT').value } : {}), shared: $('#fShare').checked });
+    addFood(date, f.id, 1, slot); render();
   },
   chk: el => { const date = ui.logDate || todayISO(), d = dailyOf(dev.meId, date) || {}; setDaily(date, { chk: { ...(d.chk || {}), [el.dataset.id]: el.checked } }); },
   'meas-save': () => {
@@ -4083,7 +4619,11 @@ document.addEventListener('click', e => {
   const ft = e.target.closest('[data-ft]'); if (ft && pickerHook?.foodTab) return pickerHook.foodTab(ft.dataset.ft);
   const ff = e.target.closest('[data-ffav]'); if (ff && pickerHook?.fav) return pickerHook.fav(ff.dataset.ffav);
   const rdy = e.target.closest('[data-rd]'); if (rdy && pickerHook?.day) return pickerHook.day(rdy.dataset.rd);
-  const ds = e.target.closest('[data-dstyle]'); if (ds && dietHook) return dietHook(ds.dataset.dstyle);
+  const ds = e.target.closest('[data-dg],[data-dm]'); if (ds && dietHook) return dietHook(ds.dataset.dg ? 'dg' : 'dm', ds.dataset.dg || ds.dataset.dm);
+  const br = e.target.closest('[data-br]'); if (br && pickerHook?.reason) return pickerHook.reason(br.dataset.br);
+  const eo = e.target.closest('[data-eo]'); if (eo && pickerHook?.eo) return pickerHook.eo(eo.dataset.eo);
+  const eos = e.target.closest('[data-eos]'); if (eos && pickerHook?.eos) return pickerHook.eos(eos.dataset.eos);
+  const fall = e.target.closest('[data-fall]'); if (fall && pickerHook?.every) return pickerHook.every();
   const el = e.target.closest('[data-act]');
   if (el && A[el.dataset.act]) { if (el.tagName === 'A') return; A[el.dataset.act](el); }
 });
@@ -4114,6 +4654,8 @@ document.addEventListener('change', e => {
   if (goalChangeHook && ['gMetric', 'gEx'].includes(t.id)) return goalChangeHook();
   switch (t.id) {
     case 'logDate': ui.logDate = t.value && t.value <= todayISO() ? t.value : todayISO(); render(); break;
+    case 'roastOn': A['roast-toggle'](t); break;
+    case 'dietDate': ui.dietDate = t.value && t.value <= todayISO() ? t.value : todayISO(); render(); break;
     case 'anaEx': ui.anaEx = t.value; render(); break;
     case 'cmpMetric': ui.cmp.metric = t.value; render(); break;
     case 'cmpEx': ui.cmp.ex = t.value; render(); break;
